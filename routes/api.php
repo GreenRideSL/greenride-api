@@ -1,20 +1,22 @@
 <?php
 
-use Illuminate\Http\Request;
+use App\Http\Controllers\Api\V1\AuthController;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+Route::get('/health', function (): JsonResponse {
+    return response()->json([
+        'success' => true,
+        'message' => 'GreenRide API is running',
+    ]);
+})->name('api.v1.health');
 
+Route::prefix('auth')->name('api.v1.auth.')->controller(AuthController::class)->group(function (): void {
+    Route::post('/register', 'register')->middleware('throttle:10,1')->name('register');
+    Route::post('/login', 'login')->middleware('throttle:10,1')->name('login');
 
-Route::prefix('v1')->group(function () {
-
-    Route::get('/health', function () {
-        return response()->json([
-            'success' => true,
-            'message' => 'GreenRide API is running',
-        ]);
+    Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('/me', 'me')->name('me');
+        Route::post('/logout', 'logout')->name('logout');
     });
-
 });
