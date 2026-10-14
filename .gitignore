@@ -26,3 +26,18 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Local AI assistant instructions, configuration, and generated evidence
+AGENTS.md
+CLAUDE.md
+boost.json
+**/.ai/
+**/.agents/
+**/.codex/
+**/AGENTS.md
+**/CLAUDE.md
+docs/api-contract.md
+docs/flutter-api-integration.md
+docs/*codex*.md
+docs/*claude*.md
+docs/*ai*.md

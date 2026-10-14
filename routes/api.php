@@ -1,6 +1,17 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AchievementController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DashboardController;
+use App\Http\Controllers\Api\V1\EmergencyContactController;
+use App\Http\Controllers\Api\V1\FavoriteController;
+use App\Http\Controllers\Api\V1\GoalController;
+use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\RentalBikeController;
+use App\Http\Controllers\Api\V1\RentalQuoteController;
+use App\Http\Controllers\Api\V1\RentalShopController;
+use App\Http\Controllers\Api\V1\ReservationController;
+use App\Http\Controllers\Api\V1\RideController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
 
@@ -19,4 +30,31 @@ Route::prefix('auth')->name('api.v1.auth.')->controller(AuthController::class)->
         Route::get('/me', 'me')->name('me');
         Route::post('/logout', 'logout')->name('logout');
     });
+});
+
+Route::middleware(['auth:sanctum'])->group(function (): void {
+    Route::get('/profile', [ProfileController::class, 'show']);
+    Route::patch('/profile', [ProfileController::class, 'update']);
+    Route::get('/dashboard', DashboardController::class);
+    Route::get('/rides', [RideController::class, 'index']);
+    Route::post('/rides', [RideController::class, 'store']);
+    Route::get('/rides/{ride}/route', [RideController::class, 'route']);
+    Route::get('/rides/{ride}', [RideController::class, 'show']);
+    Route::get('/goals', [GoalController::class, 'index']);
+    Route::post('/goals', [GoalController::class, 'store']);
+    Route::get('/achievements', AchievementController::class);
+    Route::get('/rental-shops', [RentalShopController::class, 'index']);
+    Route::get('/rental-shops/{shop}', [RentalShopController::class, 'show']);
+    Route::get('/rental-bikes', [RentalBikeController::class, 'index']);
+    Route::get('/rental-bikes/{bike}', [RentalBikeController::class, 'show']);
+    Route::post('/rental-quotes', [RentalQuoteController::class, 'store']);
+    Route::get('/reservations', [ReservationController::class, 'index']);
+    Route::post('/reservations', [ReservationController::class, 'store']);
+    Route::get('/reservations/{reservation}', [ReservationController::class, 'show']);
+    Route::post('/reservations/{reservation}/cancel', [ReservationController::class, 'cancel']);
+    Route::put('/favorites/bikes/{bike}', [FavoriteController::class, 'bikePut']);
+    Route::delete('/favorites/bikes/{bike}', [FavoriteController::class, 'bikeDelete']);
+    Route::put('/favorites/shops/{shop}', [FavoriteController::class, 'shopPut']);
+    Route::delete('/favorites/shops/{shop}', [FavoriteController::class, 'shopDelete']);
+    Route::get('/emergency-contacts', EmergencyContactController::class);
 });

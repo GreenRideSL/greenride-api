@@ -1,0 +1,116 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Achievement;
+use App\Models\EmergencyContact;
+use App\Models\RentalBike;
+use App\Models\RentalQuote;
+use App\Models\RentalShop;
+use App\Models\Reservation;
+use App\Models\User;
+use App\Models\UserAchievement;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class LocalDemoSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $this->call(AchievementSeeder::class);
+        $users = [];
+        for ($i = 1; $i <= 5; $i++) {
+            $user = User::updateOrCreate(['email' => "demo{$i}@greenride.local"], ['name' => "Demo Rider {$i}", 'password' => 'Strong!Pass1234', 'email_verified_at' => now()]);
+            $user->profile()->updateOrCreate(['user_id' => $user->id], ['username' => "demo_rider_{$i}", 'bio' => 'Local GreenRide demo account', 'location' => 'Colombo', 'preferred_ride_type' => ['commute', 'leisure', 'fitness', 'nature_tour'][$i % 4]]);
+            $users[] = $user;
+            $this->seedRides($user);
+            $this->seedGoals($user);
+        }
+        $this->seedAchievements($users);
+        $shops = $this->seedCatalog();
+        $this->seedRentalFlows($users, $shops);
+        $this->seedContacts();
+    }
+
+    private function seedRides(User $user): void
+    {
+        $needed = max(0, 12 - $user->rides()->count());
+        for ($i = 0; $i < $needed; $i++) {
+            $started = now()->subDays($i + 1)->setTime(7 + $i % 3, 0);
+            $ended = $started->copy()->addMinutes(25 + $i * 4);
+            $ride = $user->rides()->create(['client_ride_id' => (string) Str::uuid(), 'request_hash' => hash('sha256', Str::uuid()->toString()), 'purpose' => ['commute', 'fitness', 'leisure', 'nature_tour'][$i % 4], 'replaced_transport' => $i % 3 === 0 ? 'car' : null, 'started_at' => $started, 'ended_at' => $ended, 'duration_seconds' => abs($ended->diffInSeconds($started)), 'distance_m' => 3500 + $i * 750, 'moving_seconds' => (abs($ended->diffInSeconds($started))) - 180, 'paused_seconds' => 180, 'average_speed_kmh' => fake()->randomFloat(2, 10, 26), 'elevation_gain_m' => 20 + $i * 7, 'estimated_co2_g' => null, 'green_points' => null, 'impact_status' => 'unconfigured', 'quality_status' => 'accepted']);
+            $ride->route()->create(['segments' => [[[79.8612 + $i / 10000, 6.9271 + $i / 10000], [79.8620 + $i / 10000, 6.9280 + $i / 10000], [79.8630 + $i / 10000, 6.9290 + $i / 10000]]]]);
+        }
+    }
+
+    private function seedGoals(User $user): void
+    {
+        if ($user->goals()->count() >= 4) {
+            return;
+        }
+        $start = now()->startOfWeek();
+        $goals = [['type' => 'distance', 'unit' => 'meters', 'target' => 25000, 'period' => 'weekly', 'period_start' => $start->toDateString(), 'period_end' => $start->copy()->endOfWeek()->toDateString()], ['type' => 'rides', 'unit' => 'rides', 'target' => 5, 'period' => 'weekly', 'period_start' => $start->toDateString(), 'period_end' => $start->copy()->endOfWeek()->toDateString()], ['type' => 'duration', 'unit' => 'seconds', 'target' => 7200, 'period' => 'monthly', 'period_start' => now()->startOfMonth()->toDateString(), 'period_end' => now()->endOfMonth()->toDateString()], ['type' => 'distance', 'unit' => 'meters', 'target' => 10000, 'period' => 'weekly', 'period_start' => now()->subWeeks(2)->startOfWeek()->toDateString(), 'period_end' => now()->subWeeks(2)->endOfWeek()->toDateString(), 'completed_at' => now()->subWeeks(2)]];
+        foreach ($goals as $goal) {
+            $user->goals()->create($goal + ['client_goal_id' => (string) Str::uuid(), 'request_hash' => hash('sha256', Str::uuid()->toString())]);
+        }
+    }
+
+    private function seedAchievements(array $users): void
+    {
+        $achievements = Achievement::where('enabled', true)->orderBy('sort_order')->get();
+        foreach ($users as $user) {
+            foreach ($achievements->take(2) as $achievement) {
+                UserAchievement::firstOrCreate(['user_id' => $user->id, 'achievement_id' => $achievement->id], ['qualifying_ride_id' => $user->rides()->first()?->id, 'unlocked_at' => now()->subDays(2)]);
+            }
+        }
+    }
+
+    private function seedCatalog(): array
+    {
+        $shops = [];
+        for ($i = 1; $i <= 8; $i++) {
+            $shop = RentalShop::where('seed_key', "demo_shop_{$i}")->first();
+            if (! $shop) {
+                $shop = RentalShop::factory()->create(['seed_key' => "demo_shop_{$i}", 'name' => "GreenRide Demo Shop {$i}"]);
+            }
+            $shops[] = $shop;
+            for ($j = 1; $j <= 6; $j++) {
+                if (! RentalBike::where('seed_key', "demo_bike_{$i}_{$j}")->exists()) {
+                    RentalBike::factory()->create(['shop_id' => $shop->id, 'seed_key' => "demo_bike_{$i}_{$j}", 'name' => "Demo Bike {$i}-{$j}"]);
+                }
+            }
+        }
+
+        return $shops;
+    }
+
+    private function seedRentalFlows(array $users, array $shops): void
+    {
+        $bike = RentalBike::where('is_active', true)->first();
+        if (! $bike) {
+            return;
+        }
+        $start = now()->addDays(2)->setTime(9, 0);
+        $end = $start->copy()->addHours(3);
+        $rate = $bike->hourly_rate_minor ?? 1500;
+        foreach (array_slice($users, 0, 3) as $user) {
+            $quote = RentalQuote::firstOrCreate(['user_id' => $user->id, 'bike_id' => $bike->id, 'starts_at' => $start], ['ends_at' => $end, 'duration_seconds' => 10800, 'billable_hours' => 3, 'currency' => $bike->currency ?? 'LKR', 'hourly_rate_minor' => $rate, 'subtotal_minor' => $rate * 3, 'service_fee_minor' => 0, 'total_minor' => $rate * 3, 'available_quantity' => $bike->stock_quantity, 'expires_at' => now()->addMinutes(10), 'pricing_version' => $bike->pricing_version, 'used' => false]);
+            if (! Reservation::where('quote_id', $quote->id)->exists()) {
+                Reservation::create(['user_id' => $user->id, 'bike_id' => $bike->id, 'quote_id' => $quote->id, 'client_request_id' => (string) Str::uuid(), 'request_hash' => hash('sha256', Str::uuid()->toString()), 'starts_at' => $start, 'ends_at' => $end, 'status' => 'pending', 'rider_name' => $user->name, 'rider_email' => $user->email, 'rider_phone' => '+94770000000', 'bike_snapshot' => ['id' => $bike->id, 'name' => $bike->name, 'type' => $bike->type], 'shop_snapshot' => ['id' => $bike->shop->id, 'name' => $bike->shop->name, 'address' => $bike->shop->address], 'pricing_snapshot' => ['currency' => $quote->currency, 'hourly_rate_minor' => $quote->hourly_rate_minor, 'subtotal_minor' => $quote->subtotal_minor, 'service_fee_minor' => 0, 'total_minor' => $quote->total_minor]]);
+                $quote->update(['used' => true]);
+            }
+        }
+        foreach ($users as $user) {
+            DB::table('favorite_bikes')->insertOrIgnore(['user_id' => $user->id, 'bike_id' => $bike->id]);
+            DB::table('favorite_shops')->insertOrIgnore(['user_id' => $user->id, 'shop_id' => $bike->shop_id]);
+        }
+    }
+
+    private function seedContacts(): void
+    {
+        foreach ([['name' => 'Demo Emergency Service', 'category' => 'emergency', 'phone' => '+94770000000'], ['name' => 'Demo Medical Support', 'category' => 'medical', 'phone' => '+94770000001'], ['name' => 'Demo Roadside Assistance', 'category' => 'roadside', 'phone' => '+94770000002']] as $i => $contact) {
+            EmergencyContact::updateOrCreate(['name' => $contact['name']], $contact + ['description' => 'Local-only demo contact; replace before production.', 'sort_order' => $i + 1, 'is_active' => true, 'verified_at' => now(), 'source_url' => null]);
+        }
+    }
+}

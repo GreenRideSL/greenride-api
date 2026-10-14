@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Rides\StoreRideRequest;
+use App\Http\Resources\RideResource;
+use App\Models\Ride;
+use App\Services\ProgressService;
+use App\Services\RideService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class RideController extends Controller
+{
+    public function index(Request $request, ProgressService $progress): JsonResponse
+    {
+        $q = $request->user()->rides()->when($request->purpose, fn ($q, $v) => $q->where('purpose', $v))->orderByDesc('started_at')->orderByDesc('id');
+        $p = $q->paginate(min(50, max(1, (int) $request->input('per_page', 20))));
+
+        return response()->json(['success' => true, 'data' => RideResource::collection($p->items()), 'links' => ['first' => $p->url(1), 'last' => $p->url($p->lastPage()), 'prev' => $p->previousPageUrl(), 'next' => $p->nextPageUrl()], 'meta' => ['current_page' => $p->currentPage(), 'per_page' => $p->perPage(), 'total' => $p->total(), 'last_page' => $p->lastPage(), 'summary' => $progress->summary($request->user())]]);
+    }
+
+    public function store(StoreRideRequest $request, RideService $service): JsonResponse
+    {
+        $ride = $service->store($request->user(), $request->validated());
+
+        return response()->json(['success' => true, 'data' => ['ride' => new RideResource($ride)]], $ride->wasRecentlyCreated ? 201 : 200);
+    }
+
+    public function show(Ride $ride): JsonResponse
+    {
+        abort_unless($ride->user_id === request()->user()->id, 404);
+
+        return response()->json(['success' => true, 'data' => ['ride' => new RideResource($ride)]]);
+    }
+
+    public function route(Ride $ride): JsonResponse
+    {
+        abort_unless($ride->user_id === request()->user()->id, 404);
+
+        return response()->json(['success' => true, 'data' => ['ride_id' => $ride->id, 'type' => 'FeatureCollection', 'features' => collect($ride->route?->segments ?? [])->map(fn ($segment) => ['type' => 'Feature', 'geometry' => ['type' => 'LineString', 'coordinates' => $segment]])->values()]]);
+    }
+}
