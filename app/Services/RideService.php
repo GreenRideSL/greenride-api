@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\Ride;
 use App\Models\RideRoute;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class RideService
 {
@@ -16,22 +18,81 @@ class RideService
         $hash = hash('sha256', json_encode($data, JSON_THROW_ON_ERROR));
         $existing = $user->rides()->where('client_ride_id', $data['client_ride_id'])->first();
         if ($existing) {
-            if ($existing->request_hash !== $hash) {
-                abort(409, 'client_ride_id was already used with different data.');
-            }
-
-return $existing;
+            return $this->existingRide($existing, $hash);
         }
 
-return DB::transaction(function () use ($user, $data, $hash) {
-            $duration = max(0, strtotime($data['ended_at']) - strtotime($data['started_at']));
-            $impact = $this->impact->calculate($data['distance_m'] ?? null, $data['replaced_transport'] ?? null);
-            $ride = $user->rides()->create(array_merge($data, ['request_hash' => $hash, 'duration_seconds' => $duration], $impact));
-            if (! empty($data['route'])) {
-                RideRoute::create(['ride_id' => $ride->id, 'segments' => $data['route']]);
+        try {
+            return DB::transaction(function () use ($user, $data, $hash) {
+                $duration = max(0, strtotime($data['ended_at']) - strtotime($data['started_at']));
+                $paused = $data['paused_seconds'] ?? 0;
+                $active = $data['moving_seconds'] ?? max(0, $duration - $paused);
+                if ($duration > 604800 || $active + $paused > $duration + 1) {
+                    throw ValidationException::withMessages(['moving_seconds' => 'Ride times must fit within the recorded session.']);
+                }
+
+                $segments = $data['route'] ?? [];
+                unset($data['route']);
+                $routeDistance = $this->routeDistance($segments);
+                $distance = $data['distance_m'] ?? (int) round($routeDistance);
+                // Never reward more distance than the submitted route supports.
+                if ($segments !== []) {
+                    $distance = min($distance, (int) round($routeDistance));
+                }
+                $speed = $active > 0 ? $distance / $active * 3.6 : 0;
+                if (($distance > 0 && $active === 0) || $speed > config('greenride.ride.max_average_speed_kmh', 108)) {
+                    throw ValidationException::withMessages(['distance_m' => 'Distance and active time do not form a plausible recording.']);
+                }
+                $eligible = $routeDistance > 0 && $distance > 0 && $active > 0;
+                $transport = $data['purpose'] === 'replaced_trip' ? ($data['replaced_transport'] ?? null) : null;
+                $impact = $this->impact->calculate($distance, $transport, $eligible);
+                $ride = $user->rides()->create(array_merge($data, [
+                    'request_hash' => $hash,
+                    'duration_seconds' => $duration,
+                    'moving_seconds' => $active,
+                    'paused_seconds' => $paused,
+                    'distance_m' => $distance,
+                    'average_speed_kmh' => round($speed, 2),
+                    'replaced_transport' => $transport,
+                    'quality_status' => $eligible ? 'accepted' : 'insufficient_gps',
+                ], $impact));
+                if ($segments !== []) {
+                    RideRoute::create(['ride_id' => $ride->id, 'segments' => $segments]);
+                }
+
+                return $ride;
+            });
+        } catch (UniqueConstraintViolationException $exception) {
+            // A simultaneous retry may win the unique user/client_ride_id insert.
+            $existing = $user->rides()->where('client_ride_id', $data['client_ride_id'])->first();
+            if (! $existing) {
+                throw $exception;
             }
 
-return $ride;
-        });
+            return $this->existingRide($existing, $hash);
+        }
+    }
+
+    private function existingRide(Ride $ride, string $hash): Ride
+    {
+        abort_unless(hash_equals($ride->request_hash, $hash), 409, 'client_ride_id was already used with different data.');
+
+        return $ride;
+    }
+
+    private function routeDistance(array $segments): float
+    {
+        $distance = 0.0;
+        foreach ($segments as $segment) {
+            for ($i = 1, $count = count($segment); $i < $count; $i++) {
+                [$lon1, $lat1] = $segment[$i - 1];
+                [$lon2, $lat2] = $segment[$i];
+                $latDelta = deg2rad($lat2 - $lat1);
+                $lonDelta = deg2rad($lon2 - $lon1);
+                $a = sin($latDelta / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($lonDelta / 2) ** 2;
+                $distance += 6371000 * 2 * asin(sqrt(min(1, max(0, $a))));
+            }
+        }
+
+        return $distance;
     }
 }

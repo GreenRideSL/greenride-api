@@ -13,7 +13,7 @@ class Ride extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['started_at' => 'datetime', 'ended_at' => 'datetime'];
+    protected $casts = ['started_at' => 'datetime', 'ended_at' => 'datetime', 'distance_m' => 'integer', 'duration_seconds' => 'integer', 'moving_seconds' => 'integer', 'paused_seconds' => 'integer', 'average_speed_kmh' => 'float', 'estimated_co2_g' => 'integer', 'green_points' => 'integer'];
 
     public function user(): BelongsTo
     {

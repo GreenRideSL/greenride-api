@@ -21,6 +21,15 @@ class RideController extends Controller
         return response()->json(['success' => true, 'data' => RideResource::collection($p->items()), 'links' => ['first' => $p->url(1), 'last' => $p->url($p->lastPage()), 'prev' => $p->previousPageUrl(), 'next' => $p->nextPageUrl()], 'meta' => ['current_page' => $p->currentPage(), 'per_page' => $p->perPage(), 'total' => $p->total(), 'last_page' => $p->lastPage(), 'summary' => $progress->summary($request->user())]]);
     }
 
+    public function policy(): JsonResponse
+    {
+        return response()->json(['success' => true, 'data' => [
+            'points_per_km' => (float) config('greenride.ride.points_per_km'),
+            'co2_g_per_km' => config('greenride.ride.co2_g_per_km'),
+            'co2_source_url' => config('greenride.ride.co2_source_url'),
+        ]]);
+    }
+
     public function store(StoreRideRequest $request, RideService $service): JsonResponse
     {
         $ride = $service->store($request->user(), $request->validated());

@@ -38,6 +38,7 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
     Route::get('/dashboard', DashboardController::class);
     Route::get('/rides', [RideController::class, 'index']);
     Route::post('/rides', [RideController::class, 'store']);
+    Route::get('/rides/policy', [RideController::class, 'policy']);
     Route::get('/rides/{ride}/route', [RideController::class, 'route']);
     Route::get('/rides/{ride}', [RideController::class, 'show']);
     Route::get('/goals', [GoalController::class, 'index']);
