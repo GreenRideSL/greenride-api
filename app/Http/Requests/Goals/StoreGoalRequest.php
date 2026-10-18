@@ -14,6 +14,6 @@ class StoreGoalRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['client_goal_id' => ['nullable', 'uuid'], 'type' => ['required', Rule::in(['distance', 'rides', 'duration'])], 'target' => ['required', 'integer', 'min:1', 'max:100000000'], 'period' => ['required', Rule::in(['weekly', 'monthly'])]];
+        return ['client_goal_id' => ['nullable', 'uuid'], 'type' => ['required', Rule::in(['distance', 'rides', 'duration', 'active_days', 'co2'])], 'target' => ['required', 'integer', 'min:1', 'max:100000000'], 'period' => ['required', Rule::in(['weekly', 'monthly'])]];
     }
 }

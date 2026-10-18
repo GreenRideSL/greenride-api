@@ -26,6 +26,6 @@ class ProgressService
             $day->subDay();
         }
 
-return $streak;
+        return $streak;
     }
 }

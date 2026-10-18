@@ -20,7 +20,8 @@ class DashboardController extends Controller
         for ($i = 0; $i < 7; $i++) {
             $date = $start->copy()->addDays($i);
             $days[] = ['date' => $date->toDateString(), 'value' => (int) $u->rides()->whereDate('started_at', $date->toDateString())->sum('distance_m')];
-        } $goal = $u->goals()->where('period_start', '<=', now())->where('period_end', '>=', now())->where('type', 'distance')->oldest()->first();
+        } $today = Carbon::today(config('greenride.timezone'))->toDateString();
+        $goal = $u->goals()->where('period_start', '<=', $today)->where('period_end', '>=', $today)->where('type', 'distance')->oldest()->first();
 
         return response()->json(['success' => true, 'data' => ['user' => ['id' => $u->id, 'name' => $u->name, 'username' => $u->profile?->username, 'avatar_url' => null], 'summary' => $sum, 'green_index' => ['value' => null, 'maximum' => 100, 'label' => null, 'period_start' => $start->toDateString(), 'period_end' => $start->copy()->addDays(6)->toDateString(), 'policy_version' => null, 'status' => 'unconfigured'], 'weekly_goal' => $goal ? new GoalResource($goal) : null, 'achievement_preview' => [], 'activity' => ['metric' => 'distance_m', 'timezone' => config('greenride.timezone'), 'days' => $days], 'comparison' => null]]);
     }
