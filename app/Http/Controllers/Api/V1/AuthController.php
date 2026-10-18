@@ -17,7 +17,7 @@ class AuthController extends Controller
     public function register(RegisterRequest $request): JsonResponse
     {
         return DB::transaction(function () use ($request): JsonResponse {
-            $user = User::create($request->safe()->only(['name', 'email', 'password']));
+            $user = User::create($request->safe()->only(['name', 'email', 'password']) + ['role' => User::ROLE_RIDER]);
             $token = $user->createToken('greenride-mobile')->plainTextToken;
 
             return response()->json([

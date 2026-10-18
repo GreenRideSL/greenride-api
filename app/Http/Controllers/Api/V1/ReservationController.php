@@ -9,11 +9,13 @@ use App\Models\Reservation;
 use App\Services\RentalService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class ReservationController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        Gate::forUser($request->user())->authorize('viewAny', Reservation::class);
         $q = $request->user()->reservations()->latest('starts_at');
         if ($request->tab === 'cancelled') {
             $q->where('status', 'cancelled');
@@ -30,6 +32,7 @@ class ReservationController extends Controller
 
     public function store(StoreReservationRequest $request, RentalService $service): JsonResponse
     {
+        Gate::forUser($request->user())->authorize('create', Reservation::class);
         $r = $service->reserve($request->user(), $request->validated());
 
         return response()->json(['success' => true, 'data' => ['reservation' => new ReservationResource($r)]], $r->wasRecentlyCreated ? 201 : 200);
@@ -37,14 +40,14 @@ class ReservationController extends Controller
 
     public function show(Reservation $reservation): JsonResponse
     {
-        abort_unless($reservation->user_id === request()->user()->id, 404);
+        Gate::forUser(request()->user())->authorize('view', $reservation);
 
         return response()->json(['success' => true, 'data' => ['reservation' => new ReservationResource($reservation)]]);
     }
 
     public function cancel(Reservation $reservation): JsonResponse
     {
-        abort_unless($reservation->user_id === request()->user()->id, 404);
+        Gate::forUser(request()->user())->authorize('update', $reservation);
         if (in_array($reservation->status, ['pending', 'confirmed'], true) && now()->lt($reservation->starts_at)) {
             $reservation->update(['status' => 'cancelled', 'cancelled_at' => now()]);
         } elseif ($reservation->status !== 'cancelled') {

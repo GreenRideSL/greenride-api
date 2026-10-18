@@ -11,11 +11,35 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'role'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
+    public const ROLE_RIDER = 'rider';
+    public const ROLE_PROVIDER = 'provider';
+    public const ROLE_ADMIN = 'admin';
+
     use HasApiTokens,HasFactory,Notifiable;
+
+    public function hasRole(string ...$roles): bool
+    {
+        return in_array($this->role, $roles, true);
+    }
+
+    public function isRider(): bool
+    {
+        return $this->role === self::ROLE_RIDER;
+    }
+
+    public function isProvider(): bool
+    {
+        return $this->role === self::ROLE_PROVIDER;
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === self::ROLE_ADMIN;
+    }
 
     public function profile(): HasOne
     {

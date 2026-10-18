@@ -12,7 +12,7 @@ class ReservationPolicy
      */
     public function viewAny(User $user): bool
     {
-        return false;
+        return $user->id > 0;
     }
 
     /**
@@ -20,7 +20,7 @@ class ReservationPolicy
      */
     public function view(User $user, Reservation $reservation): bool
     {
-        return false;
+        return $reservation->user_id === $user->id || $user->isAdmin();
     }
 
     /**
@@ -28,7 +28,7 @@ class ReservationPolicy
      */
     public function create(User $user): bool
     {
-        return false;
+        return $user->id > 0;
     }
 
     /**
@@ -36,7 +36,7 @@ class ReservationPolicy
      */
     public function update(User $user, Reservation $reservation): bool
     {
-        return false;
+        return $reservation->user_id === $user->id;
     }
 
     /**
@@ -44,7 +44,7 @@ class ReservationPolicy
      */
     public function delete(User $user, Reservation $reservation): bool
     {
-        return false;
+        return $reservation->user_id === $user->id;
     }
 
     /**
@@ -52,7 +52,7 @@ class ReservationPolicy
      */
     public function restore(User $user, Reservation $reservation): bool
     {
-        return false;
+        return $reservation->user_id === $user->id;
     }
 
     /**
@@ -60,6 +60,6 @@ class ReservationPolicy
      */
     public function forceDelete(User $user, Reservation $reservation): bool
     {
-        return false;
+        return $reservation->user_id === $user->id;
     }
 }

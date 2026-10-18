@@ -12,7 +12,7 @@ class RidePolicy
      */
     public function viewAny(User $user): bool
     {
-        return false;
+        return $user->id > 0;
     }
 
     /**
@@ -20,7 +20,7 @@ class RidePolicy
      */
     public function view(User $user, Ride $ride): bool
     {
-        return false;
+        return $ride->user_id === $user->id || $user->isAdmin();
     }
 
     /**
@@ -28,7 +28,7 @@ class RidePolicy
      */
     public function create(User $user): bool
     {
-        return false;
+        return $user->id > 0;
     }
 
     /**
@@ -36,7 +36,7 @@ class RidePolicy
      */
     public function update(User $user, Ride $ride): bool
     {
-        return false;
+        return $ride->user_id === $user->id;
     }
 
     /**
@@ -44,7 +44,7 @@ class RidePolicy
      */
     public function delete(User $user, Ride $ride): bool
     {
-        return false;
+        return $ride->user_id === $user->id;
     }
 
     /**
@@ -52,7 +52,7 @@ class RidePolicy
      */
     public function restore(User $user, Ride $ride): bool
     {
-        return false;
+        return $ride->user_id === $user->id;
     }
 
     /**
@@ -60,6 +60,6 @@ class RidePolicy
      */
     public function forceDelete(User $user, Ride $ride): bool
     {
-        return false;
+        return $ride->user_id === $user->id;
     }
 }

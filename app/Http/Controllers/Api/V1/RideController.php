@@ -10,11 +10,13 @@ use App\Services\ProgressService;
 use App\Services\RideService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class RideController extends Controller
 {
     public function index(Request $request, ProgressService $progress): JsonResponse
     {
+        Gate::forUser($request->user())->authorize('viewAny', Ride::class);
         $q = $request->user()->rides()->when($request->purpose, fn ($q, $v) => $q->where('purpose', $v))->orderByDesc('started_at')->orderByDesc('id');
         $p = $q->paginate(min(50, max(1, (int) $request->input('per_page', 20))));
 
@@ -32,6 +34,7 @@ class RideController extends Controller
 
     public function store(StoreRideRequest $request, RideService $service): JsonResponse
     {
+        Gate::forUser($request->user())->authorize('create', Ride::class);
         $ride = $service->store($request->user(), $request->validated());
 
         return response()->json(['success' => true, 'data' => ['ride' => new RideResource($ride)]], $ride->wasRecentlyCreated ? 201 : 200);
@@ -39,14 +42,14 @@ class RideController extends Controller
 
     public function show(Ride $ride): JsonResponse
     {
-        abort_unless($ride->user_id === request()->user()->id, 404);
+        Gate::forUser(request()->user())->authorize('view', $ride);
 
         return response()->json(['success' => true, 'data' => ['ride' => new RideResource($ride)]]);
     }
 
     public function route(Ride $ride): JsonResponse
     {
-        abort_unless($ride->user_id === request()->user()->id, 404);
+        Gate::forUser(request()->user())->authorize('view', $ride);
 
         return response()->json(['success' => true, 'data' => ['ride_id' => $ride->id, 'type' => 'FeatureCollection', 'features' => collect($ride->route?->segments ?? [])->map(fn ($segment) => ['type' => 'Feature', 'geometry' => ['type' => 'LineString', 'coordinates' => $segment]])->values()]]);
     }

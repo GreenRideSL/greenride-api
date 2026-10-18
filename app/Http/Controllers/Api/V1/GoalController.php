@@ -9,11 +9,14 @@ use App\Services\GoalProgressService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
+use App\Models\Goal;
 
 class GoalController extends Controller
 {
     public function index(Request $request, GoalProgressService $progress): JsonResponse
     {
+        Gate::forUser($request->user())->authorize('viewAny', Goal::class);
         $progress->syncForUser($request->user());
         $goals = $request->user()->goals()->latest()->get();
         if ($request->status !== null) {
@@ -27,6 +30,7 @@ class GoalController extends Controller
 
     public function store(StoreGoalRequest $request): JsonResponse
     {
+        Gate::forUser($request->user())->authorize('create', Goal::class);
         $start = Carbon::now(config('greenride.timezone'))->startOfDay();
         $end = $request->period === 'weekly' ? $start->copy()->endOfWeek() : $start->copy()->endOfMonth();
         $unit = match ($request->type) {
