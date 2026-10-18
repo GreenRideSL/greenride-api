@@ -17,7 +17,7 @@ class RideController extends Controller
     public function index(Request $request, ProgressService $progress): JsonResponse
     {
         Gate::forUser($request->user())->authorize('viewAny', Ride::class);
-        $q = $request->user()->rides()->when($request->purpose, fn ($q, $v) => $q->where('purpose', $v))->orderByDesc('started_at')->orderByDesc('id');
+        $q = $request->user()->rides()->with('route')->when($request->purpose, fn ($q, $v) => $q->where('purpose', $v))->orderByDesc('started_at')->orderByDesc('id');
         $p = $q->paginate(min(50, max(1, (int) $request->input('per_page', 20))));
 
         return response()->json(['success' => true, 'data' => RideResource::collection($p->items()), 'links' => ['first' => $p->url(1), 'last' => $p->url($p->lastPage()), 'prev' => $p->previousPageUrl(), 'next' => $p->nextPageUrl()], 'meta' => ['current_page' => $p->currentPage(), 'per_page' => $p->perPage(), 'total' => $p->total(), 'last_page' => $p->lastPage(), 'summary' => $progress->summary($request->user())]]);
