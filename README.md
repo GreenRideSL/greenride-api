@@ -88,7 +88,7 @@ Sanctum/API support already exists, so `install:api` need not be rerun. Laravel 
 
 ## MySQL verification
 
-The existing local `.env` selects `mysql`, host `127.0.0.1`, port `3306`, and database `greenride_db`. Keep your actual `DB_USERNAME` and `DB_PASSWORD` there. The committed template uses local Laragon defaults of `root` and an empty password.
+The existing local `.env` selects `mysql`, host `127.0.0.1`, port `3307`, and database `greenride_db`. Keep your actual `DB_USERNAME` and `DB_PASSWORD` there. The committed `.env.example` is a production-oriented cPanel template; replace its placeholder database values before using it.
 
 `config/database.php` already supports MySQL with `utf8mb4` and strict mode, so its driver configuration needs no changes. Its SQLite fallback remains a framework default; `.env` explicitly selects MySQL. PHPUnit selects in-memory SQLite for isolation.
 
@@ -117,6 +117,51 @@ exit
 ```
 
 Successful `migrate:status` confirms a connection and readable migration history. `SELECT 1` confirms query execution. Connection refused usually means MySQL is stopped or the host/port is wrong; access denied means credentials or privileges need correction; unknown database means the database name or existence needs correction.
+
+## Deploy on cPanel
+
+Use PHP 8.3 or newer in cPanel's MultiPHP Manager. Create a MySQL database and user in **MySQL Databases**, grant the user all privileges on that database, and note the cPanel-prefixed names. Set the domain's document root to the Laravel `public/` directory, for example:
+
+```text
+/home/CPANEL_USER/greenride-api/public
+```
+
+From cPanel Terminal, run these commands from the project directory:
+
+```sh
+cp .env.example .env
+composer install --no-dev --prefer-dist --optimize-autoloader
+php artisan key:generate --force
+php artisan migrate --force
+php artisan optimize:clear
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+```
+
+Before running Artisan, edit `.env` and set `APP_URL` to the HTTPS domain, keep `APP_DEBUG=false`, and replace `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` with the cPanel values. cPanel MySQL normally uses `DB_HOST=localhost` and `DB_PORT=3306`. Set `CORS_ALLOWED_ORIGINS` to the exact Flutter web origin(s), separated by commas; native Flutter clients do not require CORS. The production template uses file sessions/cache and a synchronous queue so it does not require Redis or a long-running worker on shared hosting.
+
+If an earlier `php artisan migrate` stopped while creating `failed_jobs`, MySQL may have left `jobs`, `job_batches`, and `failed_jobs` behind even though the migration was not recorded. On a new, empty deployment, remove only those partial tables in phpMyAdmin or MySQL, then rerun the migration:
+
+```sql
+DROP TABLE IF EXISTS `failed_jobs`, `job_batches`, `jobs`;
+```
+
+```sh
+php artisan migrate --force
+```
+
+Do not run that `DROP TABLE` statement on a database that already contains queue data.
+
+Make `storage/` and `bootstrap/cache/` writable by the PHP process. If the application later serves user-uploaded files, run `php artisan storage:link` if symlinks are enabled by the host. Do not upload `.env` to Git or expose the project root as the document root.
+
+Verify the deployment with:
+
+```text
+GET https://your-domain.example/api/v1/health
+```
+
+It should return HTTP 200 with `{"success":true,"message":"GreenRide API is running"}`. Do not run `db:seed` on an existing production database unless you explicitly want demo data.
 
 During foundation verification, MySQL reported version 8.4.11 and `SELECT 1` returned 1. All four existing migrations were marked **Ran**:
 
