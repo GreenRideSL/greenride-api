@@ -23,6 +23,10 @@ Route::get('/health', function (): JsonResponse {
     ]);
 })->name('api.v1.health');
 
+// Avatars are public images, served without depending on a storage symlink.
+Route::get('/user-avatars/{avatar}.jpg', [ProfileController::class, 'avatar'])
+    ->whereUuid('avatar')->name('api.v1.user-avatars.show');
+
 Route::prefix('auth')->name('api.v1.auth.')->controller(AuthController::class)->group(function (): void {
     Route::post('/register', 'register')->middleware('throttle:10,1')->name('register');
     Route::post('/login', 'login')->middleware('throttle:10,1')->name('login');
@@ -42,6 +46,7 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
     });
     Route::get('/profile', [ProfileController::class, 'show']);
     Route::patch('/profile', [ProfileController::class, 'update']);
+    Route::post('/profile', [ProfileController::class, 'update']);
     Route::get('/dashboard', DashboardController::class);
     Route::get('/rides', [RideController::class, 'index']);
     Route::post('/rides', [RideController::class, 'store']);

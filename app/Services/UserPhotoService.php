@@ -48,8 +48,13 @@ class UserPhotoService
             } while (strlen($bytes) > 200 * 1024);
 
             $path = 'user-avatars/'.Str::uuid().'.jpg';
-            if (! Storage::disk('public')->put($path, $bytes)) {
+            $disk = Storage::disk('public');
+            if (! $disk->put($path, $bytes)) {
                 throw new RuntimeException('Unable to save the user photo.');
+            }
+            if (! $disk->exists($path) || $disk->size($path) !== strlen($bytes)) {
+                $disk->delete($path);
+                throw new RuntimeException('Unable to verify the saved user photo.');
             }
 
             return $path;

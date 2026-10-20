@@ -12,17 +12,32 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class ProfileController extends Controller
 {
+    public function avatar(string $avatar): StreamedResponse
+    {
+        $disk = Storage::disk('public');
+        $path = 'user-avatars/'.$avatar.'.jpg';
+        abort_unless($disk->exists($path), 404);
+
+        return $disk->response($path, null, [
+            'Content-Type' => 'image/jpeg',
+            'Cache-Control' => 'public, max-age=31536000, immutable',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     public function show(Request $request, ProgressService $progress): JsonResponse
     {
         $user = $request->user();
         Gate::forUser($user)->authorize('view', $user);
         $user->load('profile');
 
-        return response()->json(['success' => true, 'data' => ['profile' => new ProfileResource($user), 'summary' => $progress->summary($user)]]);
+        return response()->json(['success' => true, 'data' => ['profile' => new ProfileResource($user), 'summary' => $progress->summary($user)]], 200, ['Cache-Control' => 'no-store']);
     }
 
     public function update(UpdateProfileRequest $request, UserPhotoService $photos): JsonResponse
@@ -44,8 +59,13 @@ class ProfileController extends Controller
                 if ($newPhoto !== null) {
                     $user->avatar_path = $newPhoto;
                 }
-                $user->save();
+                if (! $user->save()) {
+                    throw new RuntimeException('Unable to save the profile.');
+                }
                 $user->profile()->updateOrCreate(['user_id' => $user->id], $data);
+                if ($newPhoto !== null && $user->fresh()->avatar_path !== $newPhoto) {
+                    throw new RuntimeException('Unable to save the profile photo reference.');
+                }
             });
         } catch (Throwable $exception) {
             if ($newPhoto !== null) {
@@ -60,6 +80,6 @@ class ProfileController extends Controller
         return response()->json(['success' => true, 'data' => [
             'profile' => new ProfileResource($user->fresh('profile')),
             'avatar_updated' => $newPhoto !== null,
-        ]]);
+        ]], 200, ['Cache-Control' => 'no-store']);
     }
 }
