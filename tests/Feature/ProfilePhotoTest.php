@@ -37,7 +37,7 @@ class ProfilePhotoTest extends TestCase
                 'user_id' => $other->id,
                 'role' => 'admin',
                 'avatar' => UploadedFile::fake()->image('cropped.png', 320, 320),
-            ], ['Accept' => 'application/json'])->assertOk();
+            ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.avatar_updated', true);
 
             $user->refresh();
             $url = $response->json('data.profile.avatar_url');
@@ -88,5 +88,22 @@ class ProfilePhotoTest extends TestCase
             'avatar' => UploadedFile::fake()->image('photo.png', 100, 100),
         ], ['Accept' => 'application/json'])->assertUnauthorized();
         $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_profile_details_save_does_not_claim_a_photo_was_uploaded_or_remove_the_old_one(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $this->post('/api/v1/profile', [
+            '_method' => 'PATCH',
+            'avatar' => UploadedFile::fake()->image('photo.png', 100, 100),
+        ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.avatar_updated', true);
+        $path = $user->fresh()->avatar_path;
+        $this->patchJson('/api/v1/profile', ['bio' => 'Updated bio'])
+            ->assertOk()->assertJsonPath('data.avatar_updated', false)
+            ->assertJsonPath('data.profile.bio', 'Updated bio')
+            ->assertJsonPath('data.profile.avatar_url', $user->fresh()->avatarUrl());
+        $this->assertSame($path, $user->fresh()->avatar_path);
+        Storage::disk('public')->assertExists($path);
     }
 }

@@ -57,6 +57,9 @@ class ProfileController extends Controller
             Storage::disk('public')->delete($oldPhoto);
         }
 
-        return response()->json(['success' => true, 'data' => ['profile' => new ProfileResource($user->fresh('profile'))]]);
+        return response()->json(['success' => true, 'data' => [
+            'profile' => new ProfileResource($user->fresh('profile')),
+            'avatar_updated' => $newPhoto !== null,
+        ]]);
     }
 }
