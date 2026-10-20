@@ -49,6 +49,10 @@ class ProfileController extends Controller
         $newPhoto = $request->hasFile('avatar') ? $photos->store($request->file('avatar')) : null;
         try {
             DB::transaction(function () use ($user, $data, $newPhoto): void {
+                if (array_key_exists('name', $data)) {
+                    $user->name = $data['name'];
+                    unset($data['name']);
+                }
                 if (array_key_exists('email', $data)) {
                     if ($user->email !== $data['email']) {
                         $user->email = $data['email'];

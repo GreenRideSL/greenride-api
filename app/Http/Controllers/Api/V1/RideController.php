@@ -8,6 +8,8 @@ use App\Http\Resources\RideResource;
 use App\Models\Ride;
 use App\Services\ProgressService;
 use App\Services\RideService;
+use App\Services\GoalProgressService;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -32,10 +34,13 @@ class RideController extends Controller
         ]]);
     }
 
-    public function store(StoreRideRequest $request, RideService $service): JsonResponse
+    public function store(StoreRideRequest $request, RideService $service, GoalProgressService $goals): JsonResponse
     {
         Gate::forUser($request->user())->authorize('create', Ride::class);
         $ride = $service->store($request->user(), $request->validated());
+        // Also cover delayed/offline uploads recorded in an earlier week.
+        $goals->ensureWeeklyGoals($request->user(), Carbon::parse($ride->started_at));
+        $goals->syncForUser($request->user());
 
         return response()->json(['success' => true, 'data' => ['ride' => new RideResource($ride)]], $ride->wasRecentlyCreated ? 201 : 200);
     }

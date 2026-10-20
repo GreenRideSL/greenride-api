@@ -8,6 +8,30 @@ use Illuminate\Support\Carbon;
 
 class GoalProgressService
 {
+    public function ensureWeeklyGoals(User $user, ?Carbon $date = null): void
+    {
+        $start = ($date ?? Carbon::now(config('greenride.timezone', 'UTC')))
+            ->copy()->setTimezone(config('greenride.timezone', 'UTC'))->startOfWeek(Carbon::MONDAY);
+        $end = $start->copy()->addDays(6);
+
+        foreach ([
+            ['key' => 'weekly_rides', 'type' => 'rides', 'unit' => 'rides', 'target' => 5],
+            ['key' => 'weekly_co2', 'type' => 'co2', 'unit' => 'grams', 'target' => 2000],
+        ] as $definition) {
+            // The database constraint also protects concurrent page loads/uploads.
+            $user->goals()->firstOrCreate([
+                'system_key' => $definition['key'],
+                'period_start' => $start->toDateString(),
+            ], [
+                'type' => $definition['type'],
+                'unit' => $definition['unit'],
+                'target' => $definition['target'],
+                'period' => 'weekly',
+                'period_end' => $end->toDateString(),
+            ]);
+        }
+    }
+
     /**
      * Calculate a goal's current value from the user's accepted rides.
      * Period dates are interpreted in GreenRide's reporting timezone.
@@ -49,6 +73,7 @@ class GoalProgressService
 
     public function syncForUser(User $user): void
     {
+        $this->ensureWeeklyGoals($user);
         $user->goals()->get()->each(fn (Goal $goal) => $this->sync($goal));
     }
 
