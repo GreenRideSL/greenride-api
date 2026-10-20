@@ -22,7 +22,7 @@ class LocalDemoSeeder extends Seeder
         $users = [];
         for ($i = 1; $i <= 5; $i++) {
             $role = $i === 5 ? User::ROLE_ADMIN : ($i === 4 ? User::ROLE_PROVIDER : User::ROLE_RIDER);
-            $name = $role === User::ROLE_ADMIN ? 'Demo Admin' : ($role === User::ROLE_PROVIDER ? 'Demo Provider' : "Demo Rider {$i}");
+            $name = $role === User::ROLE_ADMIN ? 'Admin' : ($role === User::ROLE_PROVIDER ? 'Rental Provider' : "Rider {$i}");
             $user = User::updateOrCreate(['email' => "demo{$i}@greenride.local"], ['name' => $name, 'role' => $role, 'password' => 'Strong!Pass1234', 'email_verified_at' => now()]);
             $user->profile()->updateOrCreate(['user_id' => $user->id], ['username' => "demo_rider_{$i}", 'bio' => 'Local GreenRide demo account', 'location' => 'Colombo', 'preferred_ride_type' => ['commute', 'leisure', 'fitness', 'nature_tour'][$i % 4]]);
             $users[] = $user;

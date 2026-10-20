@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\RentalQuoteController;
 use App\Http\Controllers\Api\V1\RentalShopController;
 use App\Http\Controllers\Api\V1\ReservationController;
 use App\Http\Controllers\Api\V1\RideController;
+use App\Http\Controllers\Api\V1\UserController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +34,12 @@ Route::prefix('auth')->name('api.v1.auth.')->controller(AuthController::class)->
 });
 
 Route::middleware(['auth:sanctum'])->group(function (): void {
+    Route::middleware('role:admin')->group(function (): void {
+        Route::get('/users', [UserController::class, 'index']);
+        Route::post('/users', [UserController::class, 'store']);
+        Route::patch('/users/{user}', [UserController::class, 'update']);
+        Route::delete('/users/{user}', [UserController::class, 'destroy']);
+    });
     Route::get('/profile', [ProfileController::class, 'show']);
     Route::patch('/profile', [ProfileController::class, 'update']);
     Route::get('/dashboard', DashboardController::class);
