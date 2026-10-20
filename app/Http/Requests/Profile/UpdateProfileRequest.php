@@ -23,6 +23,6 @@ class UpdateProfileRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['username' => ['sometimes', 'nullable', 'regex:/^[a-z0-9_]{3,30}$/', Rule::unique('user_profiles', 'username')->ignore($this->user()->profile?->id)], 'email' => ['sometimes', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->user()->id)], 'bio' => ['sometimes', 'nullable', 'string', 'max:150'], 'location' => ['sometimes', 'nullable', 'string', 'max:120'], 'preferred_ride_type' => ['sometimes', 'nullable', Rule::in(['commute', 'leisure', 'fitness', 'nature_tour'])]];
+        return ['username' => ['sometimes', 'nullable', 'regex:/^[a-z0-9_]{3,30}$/', Rule::unique('user_profiles', 'username')->ignore($this->user()->profile?->id)], 'email' => ['sometimes', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->user()->id)], 'bio' => ['sometimes', 'nullable', 'string', 'max:150'], 'location' => ['sometimes', 'nullable', 'string', 'max:120'], 'preferred_ride_type' => ['sometimes', 'nullable', Rule::in(['commute', 'leisure', 'fitness', 'nature_tour'])], 'avatar' => ['sometimes', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240', 'dimensions:ratio=1/1,max_width=4096,max_height=4096']];
     }
 }
