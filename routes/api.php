@@ -26,6 +26,8 @@ Route::get('/health', function (): JsonResponse {
 // Avatars are public images, served without depending on a storage symlink.
 Route::get('/user-avatars/{avatar}.jpg', [ProfileController::class, 'avatar'])
     ->whereUuid('avatar')->name('api.v1.user-avatars.show');
+Route::get('/rental-images/{image}', [RentalShopController::class, 'image'])
+    ->where('image', '[0-9a-fA-F-]{36}\.(jpg|jpeg|png|webp)')->name('api.v1.rental-images.show');
 
 Route::prefix('auth')->name('api.v1.auth.')->controller(AuthController::class)->group(function (): void {
     Route::post('/register', 'register')->middleware('throttle:10,1')->name('register');
@@ -57,6 +59,15 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
     Route::post('/goals', [GoalController::class, 'store']);
     Route::get('/achievements', AchievementController::class);
     Route::get('/rental-shops', [RentalShopController::class, 'index']);
+    Route::middleware('role:provider,admin')->group(function (): void {
+        Route::get('/my-shop', [RentalShopController::class, 'mine']);
+        Route::post('/my-shop', [RentalShopController::class, 'store']);
+        Route::patch('/rental-shops/{shop}', [RentalShopController::class, 'update']);
+        Route::delete('/rental-shops/{shop}', [RentalShopController::class, 'destroy']);
+        Route::post('/my-shop/bikes', [RentalBikeController::class, 'store']);
+        Route::patch('/rental-bikes/{bike}', [RentalBikeController::class, 'update']);
+        Route::delete('/rental-bikes/{bike}', [RentalBikeController::class, 'destroy']);
+    });
     Route::get('/rental-shops/{shop}', [RentalShopController::class, 'show']);
     Route::get('/rental-bikes', [RentalBikeController::class, 'index']);
     Route::get('/rental-bikes/{bike}', [RentalBikeController::class, 'show']);

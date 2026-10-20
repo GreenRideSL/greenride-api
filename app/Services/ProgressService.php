@@ -11,7 +11,7 @@ class ProgressService
     {
         $q = $user->rides();
 
-        return ['total_rides' => (clone $q)->count(), 'distance_m' => (int) ((clone $q)->sum('distance_m')), 'estimated_co2_g' => (clone $q)->sum('estimated_co2_g'), 'green_points' => (clone $q)->sum('green_points'), 'current_streak_days' => $this->streak($user)];
+        return ['total_rides' => (clone $q)->count(), 'distance_m' => (int) ((clone $q)->sum('distance_m')), 'estimated_co2_g' => (int) ((clone $q)->sum('estimated_co2_g')), 'green_points' => (int) ((clone $q)->sum('green_points')), 'current_streak_days' => $this->streak($user)];
     }
 
     public function streak(User $user): int

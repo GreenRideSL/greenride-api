@@ -34,5 +34,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Reservation::class, ReservationPolicy::class);
         Gate::policy(Ride::class, RidePolicy::class);
         Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(\App\Models\RentalShop::class, \App\Policies\RentalShopPolicy::class);
+        Gate::policy(\App\Models\RentalBike::class, \App\Policies\RentalBikePolicy::class);
     }
 }

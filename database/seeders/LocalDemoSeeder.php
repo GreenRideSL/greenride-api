@@ -10,6 +10,7 @@ use App\Models\RentalShop;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Models\UserAchievement;
+use App\Services\ImpactCalculator;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -37,11 +38,14 @@ class LocalDemoSeeder extends Seeder
 
     private function seedRides(User $user): void
     {
+        $calculator = app(ImpactCalculator::class);
         $needed = max(0, 12 - $user->rides()->count());
         for ($i = 0; $i < $needed; $i++) {
             $started = now()->subDays($i + 1)->setTime(7 + $i % 3, 0);
             $ended = $started->copy()->addMinutes(25 + $i * 4);
-            $ride = $user->rides()->create(['client_ride_id' => (string) Str::uuid(), 'request_hash' => hash('sha256', Str::uuid()->toString()), 'purpose' => ['commute', 'fitness', 'leisure', 'nature_tour'][$i % 4], 'replaced_transport' => $i % 3 === 0 ? 'car' : null, 'started_at' => $started, 'ended_at' => $ended, 'duration_seconds' => abs($ended->diffInSeconds($started)), 'distance_m' => 3500 + $i * 750, 'moving_seconds' => (abs($ended->diffInSeconds($started))) - 180, 'paused_seconds' => 180, 'average_speed_kmh' => (12 + ($i % 8)), 'elevation_gain_m' => 20 + $i * 7, 'estimated_co2_g' => null, 'green_points' => null, 'impact_status' => 'unconfigured', 'quality_status' => 'accepted']);
+            $transport = $i % 3 === 0 ? 'car' : null;
+            $distance = 3500 + $i * 750;
+            $ride = $user->rides()->create(array_merge(['client_ride_id' => (string) Str::uuid(), 'request_hash' => hash('sha256', Str::uuid()->toString()), 'purpose' => $transport !== null ? 'replaced_trip' : ['commute', 'fitness', 'leisure', 'nature_tour'][$i % 4], 'replaced_transport' => $transport, 'started_at' => $started, 'ended_at' => $ended, 'duration_seconds' => abs($ended->diffInSeconds($started)), 'distance_m' => $distance, 'moving_seconds' => (abs($ended->diffInSeconds($started))) - 180, 'paused_seconds' => 180, 'average_speed_kmh' => (12 + ($i % 8)), 'elevation_gain_m' => 20 + $i * 7, 'quality_status' => 'accepted'], $calculator->calculate($distance, $transport)));
             $ride->route()->create(['segments' => [[[79.8612 + $i / 10000, 6.9271 + $i / 10000], [79.8620 + $i / 10000, 6.9280 + $i / 10000], [79.8630 + $i / 10000, 6.9290 + $i / 10000]]]]);
         }
     }
@@ -73,12 +77,15 @@ class LocalDemoSeeder extends Seeder
         $shops = [];
         $hours = ['monday' => [['open' => '08:00', 'close' => '18:00']], 'tuesday' => [['open' => '08:00', 'close' => '18:00']], 'wednesday' => [['open' => '08:00', 'close' => '18:00']], 'thursday' => [['open' => '08:00', 'close' => '18:00']], 'friday' => [['open' => '08:00', 'close' => '18:00']], 'saturday' => [['open' => '09:00', 'close' => '17:00']], 'sunday' => [['open' => '09:00', 'close' => '14:00']]];
         for ($i = 1; $i <= 8; $i++) {
-            $shop = RentalShop::firstOrCreate(['seed_key' => "demo_shop_{$i}"], ['name' => "GreenRide Demo Shop {$i}", 'description' => 'Local-only demo rental shop.', 'badge' => $i % 2 === 0 ? 'Popular' : 'Eco Pick', 'address' => "Demo Street {$i}, Colombo", 'location_code' => ['colombo_centre', 'colombo_north', 'colombo_south'][$i % 3], 'latitude' => 6.90 + ($i / 1000), 'longitude' => 79.86 + ($i / 1000), 'timezone' => 'Asia/Colombo', 'phone' => '+94770000'.str_pad((string) $i, 3, '0', STR_PAD_LEFT), 'hours' => $hours, 'facilities' => ['helmet_included', 'id_required', 'repair_stand'], 'is_active' => true]);
+            $owner = $i === 1 ? User::where('email', 'demo4@greenride.local')->first()
+                : ($i === 2 ? User::where('email', 'demo5@greenride.local')->first()
+                : User::firstOrCreate(['email' => "provider{$i}@greenride.local"], ['name' => "Rental Provider {$i}", 'role' => User::ROLE_PROVIDER, 'password' => 'Strong!Pass1234', 'email_verified_at' => now()]));
+            $shop = RentalShop::firstOrCreate(['seed_key' => "demo_shop_{$i}"], ['owner_id' => $owner->id, 'public_id' => "H-DEMO{$i}", 'image_urls' => [], 'accepting_rentals' => true, 'currency' => 'LKR', 'name' => "GreenRide Demo Shop {$i}", 'description' => 'Local-only demo rental shop.', 'badge' => $i % 2 === 0 ? 'Popular' : 'Eco Pick', 'address' => "Demo Street {$i}, Colombo", 'location_code' => ['colombo_centre', 'colombo_north', 'colombo_south'][$i % 3], 'latitude' => 6.90 + ($i / 1000), 'longitude' => 79.86 + ($i / 1000), 'timezone' => 'Asia/Colombo', 'phone' => '+94770000'.str_pad((string) $i, 3, '0', STR_PAD_LEFT), 'hours' => $hours, 'facilities' => ['Free Helmets', 'Locks Included', 'Repair Stand'], 'is_active' => true]);
             $shops[] = $shop;
             for ($j = 1; $j <= 6; $j++) {
                 if (! RentalBike::where('seed_key', "demo_bike_{$i}_{$j}")->exists()) {
                     $type = ['Electric', 'Road', 'Mountain'][($j - 1) % 3];
-                    RentalBike::create(['shop_id' => $shop->id, 'seed_key' => "demo_bike_{$i}_{$j}", 'name' => "Demo {$type} Bike {$i}-{$j}", 'type' => $type, 'description' => 'Local-only demo rental bike.', 'image_urls' => [], 'features' => ['helmet_included', 'adjustable_seat'], 'specs' => [['key' => 'frame', 'label' => 'Frame', 'value' => 'Aluminium'], ['key' => 'gears', 'label' => 'Gears', 'value' => (string) (7 + $j)]], 'stock_quantity' => 4 + ($j % 5), 'hourly_rate_minor' => 1200 + ($j * 100), 'currency' => 'LKR', 'pricing_version' => 1, 'is_active' => true]);
+                    RentalBike::create(['public_id' => "B-DEMO{$i}-{$j}", 'is_available' => true, 'shop_id' => $shop->id, 'seed_key' => "demo_bike_{$i}_{$j}", 'name' => "Demo {$type} Bike {$i}-{$j}", 'type' => $type, 'description' => 'Local-only demo rental bike.', 'image_urls' => [], 'features' => ['Helmet Included', 'Adjustable Seat'], 'specs' => [['key' => 'frame', 'label' => 'Frame', 'value' => 'Aluminium'], ['key' => 'gears', 'label' => 'Gears', 'value' => (string) (7 + $j)]], 'stock_quantity' => 4 + ($j % 5), 'hourly_rate_minor' => 1200 + ($j * 100), 'currency' => 'LKR', 'pricing_version' => 1, 'is_active' => true]);
                 }
             }
         }

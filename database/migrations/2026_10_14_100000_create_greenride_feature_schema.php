@@ -96,6 +96,13 @@ return new class extends Migration
         if (! Schema::hasTable('rental_shops')) {
             Schema::create('rental_shops', function (Blueprint $t) {
                 $t->id();
+                $t->foreignId('owner_id')->unique()->constrained('users')->restrictOnDelete();
+                $t->string('public_id', 40)->unique();
+                $t->json('image_urls')->nullable();
+                $t->boolean('accepting_rentals')->default(true);
+                $t->string('currency', 3)->default('LKR');
+                $t->decimal('rating_average', 3, 2)->nullable();
+                $t->unsignedInteger('rating_count')->default(0);
                 $t->string('seed_key')->unique();
                 $t->string('name');
                 $t->text('description')->nullable();
@@ -115,6 +122,10 @@ return new class extends Migration
         if (! Schema::hasTable('rental_bikes')) {
             Schema::create('rental_bikes', function (Blueprint $t) {
                 $t->id();
+                $t->string('public_id', 40)->unique();
+                $t->boolean('is_available')->default(true);
+                $t->decimal('rating_average', 3, 2)->nullable();
+                $t->unsignedInteger('rating_count')->default(0);
                 $t->foreignId('shop_id')->constrained('rental_shops')->restrictOnDelete();
                 $t->string('seed_key')->unique();
                 $t->string('name');

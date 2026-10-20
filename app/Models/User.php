@@ -53,6 +53,11 @@ class User extends Authenticatable
         return $this->hasOne(UserProfile::class);
     }
 
+    public function rentalShop(): HasOne
+    {
+        return $this->hasOne(RentalShop::class, 'owner_id');
+    }
+
     public function rides(): HasMany
     {
         return $this->hasMany(Ride::class);

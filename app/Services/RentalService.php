@@ -13,7 +13,8 @@ class RentalService
 {
     public function quote(User $user, RentalBike $bike, Carbon $start, Carbon $end): RentalQuote
     {
-        $seconds = $end->diffInSeconds($start);
+        abort_unless($bike->is_active && $bike->is_available && $bike->stock_quantity > 0 && $bike->shop->is_active && $bike->shop->accepting_rentals, 409, 'Bicycle currently unavailable.');
+        $seconds = $start->diffInSeconds($end);
         if ($seconds > config('greenride.rental.max_hours') * 3600) {
             abort(422, 'Rental duration exceeds the maximum.');
         } $hours = (int) ceil($seconds / 3600);
@@ -40,6 +41,8 @@ class RentalService
 
                 return $old;
             } $bike = $quote->bike;
+            abort_unless($bike->is_active && $bike->is_available && $bike->stock_quantity > 0 && $bike->shop->is_active && $bike->shop->accepting_rentals, 409, 'Bicycle currently unavailable.');
+            abort_unless($quote->pricing_version === $bike->pricing_version, 409, 'Pricing changed. Request a new quote.');
             $r = Reservation::create(['user_id' => $user->id, 'bike_id' => $bike->id, 'quote_id' => $quote->id, 'client_request_id' => $data['client_request_id'], 'request_hash' => $hash, 'starts_at' => $quote->starts_at, 'ends_at' => $quote->ends_at, 'status' => 'pending', 'rider_name' => $data['rider']['name'], 'rider_email' => $data['rider']['email'], 'rider_phone' => $data['rider']['phone'], 'bike_snapshot' => ['id' => $bike->id, 'name' => $bike->name, 'type' => $bike->type], 'shop_snapshot' => ['id' => $bike->shop->id, 'name' => $bike->shop->name, 'address' => $bike->shop->address], 'pricing_snapshot' => ['currency' => $quote->currency, 'hourly_rate_minor' => $quote->hourly_rate_minor, 'subtotal_minor' => $quote->subtotal_minor, 'service_fee_minor' => $quote->service_fee_minor, 'total_minor' => $quote->total_minor]]);
             $quote->update(['used' => true]);
 

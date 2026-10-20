@@ -85,6 +85,7 @@ class UserController extends Controller
     public function destroy(User $user): JsonResponse
     {
         Gate::authorize('delete', $user);
+        abort_if($user->rentalShop()->exists(), 409, 'This account owns a rental shop and cannot be deleted.');
         DB::transaction(function () use ($user): void {
             // Reservations reference quotes with RESTRICT, so remove them first.
             $user->reservations()->delete();

@@ -12,7 +12,7 @@ class RentalBike extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['image_urls' => 'array', 'features' => 'array', 'specs' => 'array', 'is_active' => 'boolean'];
+    protected $casts = ['image_urls' => 'array', 'features' => 'array', 'specs' => 'array', 'is_active' => 'boolean', 'is_available' => 'boolean', 'rating_average' => 'float'];
 
     public function shop(): BelongsTo
     {
