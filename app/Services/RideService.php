@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 
 class RideService
 {
-    public function __construct(private ImpactCalculator $impact, private GreenPointsService $rewards) {}
+    public function __construct(private ImpactCalculator $impact, private GreenPointsService $rewards, private AchievementService $achievements) {}
 
     public function store(User $user, array $data): Ride
     {
@@ -76,6 +76,7 @@ class RideService
                     RideRoute::create(['ride_id' => $ride->id, 'segments' => $segments]);
                 }
                 $this->rewards->syncDay($user, $ride->started_at);
+                $this->achievements->forUser($user);
 
                 return $ride->refresh();
             }, 3);

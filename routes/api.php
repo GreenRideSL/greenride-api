@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\GoalController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\RentalBikeController;
 use App\Http\Controllers\Api\V1\RentalQuoteController;
+use App\Http\Controllers\Api\V1\RentalReviewController;
 use App\Http\Controllers\Api\V1\RentalShopController;
 use App\Http\Controllers\Api\V1\ReservationController;
 use App\Http\Controllers\Api\V1\RideController;
@@ -73,6 +74,10 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
     Route::get('/rental-shops/{shop}', [RentalShopController::class, 'show']);
     Route::get('/rental-bikes', [RentalBikeController::class, 'index']);
     Route::get('/rental-bikes/{bike}', [RentalBikeController::class, 'show']);
+    Route::get('/rental-bikes/{bike}/reviews', [RentalReviewController::class, 'bike']);
+    Route::get('/rental-shops/{shop}/reviews', [RentalReviewController::class, 'shop']);
+    Route::match(['PUT', 'DELETE'], '/rental-bikes/{bike}/reviews', [RentalReviewController::class, 'bike'])->middleware('throttle:20,1');
+    Route::match(['PUT', 'DELETE'], '/rental-shops/{shop}/reviews', [RentalReviewController::class, 'shop'])->middleware('throttle:20,1');
     Route::post('/rental-quotes', [RentalQuoteController::class, 'store'])->middleware('throttle:60,1');
     Route::middleware('role:provider,admin')->group(function (): void {
         Route::get('/provider/reservations', [ReservationController::class, 'managed']);

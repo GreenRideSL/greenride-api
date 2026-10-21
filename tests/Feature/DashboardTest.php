@@ -46,7 +46,8 @@ class DashboardTest extends TestCase
         $this->assertSame('calculated', $data['green_index']['status']);
         $this->assertSame(0, $data['green_index']['value']);
         $this->assertSame(0, $data['green_index']['weekly_green_points']);
-        $this->assertSame([], $data['achievement_preview']);
+        $this->assertCount(3, $data['achievement_preview']);
+        $this->assertNull($data['achievement_preview'][0]['unlocked_at']);
     }
 
     public function test_activity_uses_local_week_boundaries_and_only_the_users_accepted_rides(): void

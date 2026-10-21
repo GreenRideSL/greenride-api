@@ -16,9 +16,14 @@ class ProgressService
 
     public function streak(User $user): int
     {
-        $dates = $user->rides()->orderByDesc('started_at')->pluck('started_at')->map(fn ($d) => Carbon::parse($d)->setTimezone(config('greenride.timezone'))->toDateString())->unique()->values();
+        $dates = $user->rides()->where('quality_status', 'accepted')->whereHas('route')
+            ->where('distance_m', '>', 0)->where('moving_seconds', '>', 0)->where('ended_at', '<=', now())
+            ->orderByDesc('started_at')->pluck('started_at')->map(fn ($d) => Carbon::parse($d)->setTimezone(config('greenride.timezone'))->toDateString())->unique()->values();
         $streak = 0;
         $day = Carbon::today(config('greenride.timezone'));
+        if ($dates->first() === $day->copy()->subDay()->toDateString()) {
+            $day->subDay();
+        }
         foreach ($dates as $date) {
             if ($date !== $day->toDateString()) {
                 break;

@@ -2,14 +2,12 @@
 
 namespace Database\Seeders;
 
-use App\Models\Achievement;
 use App\Models\EmergencyContact;
 use App\Models\RentalBike;
 use App\Models\RentalQuote;
 use App\Models\RentalShop;
 use App\Models\Reservation;
 use App\Models\User;
-use App\Models\UserAchievement;
 use App\Services\ImpactCalculator;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -65,11 +63,8 @@ class LocalDemoSeeder extends Seeder
 
     private function seedAchievements(array $users): void
     {
-        $achievements = Achievement::where('enabled', true)->orderBy('sort_order')->get();
         foreach ($users as $user) {
-            foreach ($achievements->take(2) as $achievement) {
-                UserAchievement::firstOrCreate(['user_id' => $user->id, 'achievement_id' => $achievement->id], ['qualifying_ride_id' => $user->rides()->first()?->id, 'unlocked_at' => now()->subDays(2)]);
-            }
+            app(\App\Services\AchievementService::class)->forUser($user);
         }
     }
 
