@@ -9,11 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('rental_shops', function (Blueprint $table) {
-            $table->dropForeign(['owner_id']);
-            $table->unsignedBigInteger('owner_id')->nullable()->change();
-            $table->foreign('owner_id')->references('id')->on('users')->nullOnDelete();
-        });
+        $this->changeOwnership(nullable: true);
     }
 
     public function down(): void
@@ -21,10 +17,26 @@ return new class extends Migration
         if (DB::table('rental_shops')->whereNull('owner_id')->exists()) {
             throw new RuntimeException('Cannot restore required shop ownership while archived shops have no owner.');
         }
-        Schema::table('rental_shops', function (Blueprint $table) {
-            $table->dropForeign(['owner_id']);
-            $table->unsignedBigInteger('owner_id')->nullable(false)->change();
-            $table->foreign('owner_id')->references('id')->on('users')->restrictOnDelete();
+        $this->changeOwnership(nullable: false);
+    }
+
+    private function changeOwnership(bool $nullable): void
+    {
+        $foreignKeys = Schema::getForeignKeys('rental_shops');
+        Schema::table('rental_shops', function (Blueprint $table) use ($nullable, $foreignKeys) {
+            foreach ($foreignKeys as $foreignKey) {
+                if ($foreignKey['columns'] === ['owner_id']) {
+                    // MySQL names can differ; SQLite identifies foreign keys by columns.
+                    $table->dropForeign($foreignKey['name'] ?? $foreignKey['columns']);
+                }
+            }
+            $table->unsignedBigInteger('owner_id')->nullable($nullable)->change();
+            $foreign = $table->foreign('owner_id')->references('id')->on('users');
+            if ($nullable) {
+                $foreign->nullOnDelete();
+            } else {
+                $foreign->restrictOnDelete();
+            }
         });
     }
 };
