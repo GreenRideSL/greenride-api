@@ -6,6 +6,7 @@ use App\Models\Ride;
 use App\Models\RideRoute;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -63,17 +64,21 @@ class RideRecordingTest extends TestCase
         $this->postJson('/api/v1/rides', $body)->assertStatus(409);
     }
 
-    public function test_walking_earns_distance_points_without_claiming_a_car_replacement(): void
+    public function test_non_replacement_rides_earn_no_points_even_with_a_supplied_transport(): void
     {
-        $body = $this->recording();
-        $body['purpose'] = 'fitness';
-        $body['ended_at'] = '2026-10-16T10:20:25Z';
-        $body['moving_seconds'] = 1200;
-        $this->postJson('/api/v1/rides', $body)->assertCreated()
-            ->assertJsonPath('data.ride.green_points', 5)
-            ->assertJsonPath('data.ride.estimated_co2_g', 0)
-            ->assertJsonPath('data.ride.replaced_transport', null)
-            ->assertJsonPath('data.ride.average_speed_kmh', 3);
+        foreach (['fitness', 'leisure', 'commute', 'nature_tour'] as $purpose) {
+            $body = $this->recording();
+            $body['client_ride_id'] = (string) Str::uuid();
+            $body['purpose'] = $purpose;
+            $body['ended_at'] = '2026-10-16T10:20:25Z';
+            $body['moving_seconds'] = 1200;
+            $this->postJson('/api/v1/rides', $body)->assertCreated()
+                ->assertJsonPath('data.ride.green_points', 0)
+                ->assertJsonPath('data.ride.estimated_co2_g', 0)
+                ->assertJsonPath('data.ride.replaced_transport', null)
+                ->assertJsonPath('data.ride.average_speed_kmh', 3);
+        }
+        $this->getJson('/api/v1/dashboard')->assertOk()->assertJsonPath('data.summary.green_points', 0);
     }
 
     public function test_short_slow_rides_use_whole_points_without_a_five_kmh_cutoff(): void
@@ -106,8 +111,27 @@ class RideRecordingTest extends TestCase
         $body['replaced_transport'] = null;
         $this->postJson('/api/v1/rides', $body)->assertCreated()
             ->assertJsonPath('data.ride.distance_m', 1000)
-            ->assertJsonPath('data.ride.green_points', 5)
+            ->assertJsonPath('data.ride.green_points', 0)
             ->assertJsonPath('data.ride.estimated_co2_g', 0);
+    }
+
+    public function test_replaced_trip_filter_and_backfill_preserve_valid_rewards(): void
+    {
+        $user = User::firstOrFail();
+        $leisure = Ride::factory()->for($user)->create(['purpose' => 'leisure', 'green_points' => 22]);
+        $unconfirmed = Ride::factory()->for($user)->create(['purpose' => 'replaced_trip', 'replaced_transport' => null, 'green_points' => 10]);
+        $replaced = Ride::factory()->for($user)->create(['purpose' => 'replaced_trip', 'replaced_transport' => 'car', 'green_points' => 60]);
+
+        $migration = require database_path('migrations/2026_10_21_140000_remove_non_replacement_green_points.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertSame(0, $leisure->fresh()->green_points);
+        $this->assertSame(0, $unconfirmed->fresh()->green_points);
+        $this->assertSame(60, $replaced->fresh()->green_points);
+        $this->assertSame($leisure->distance_m, $leisure->fresh()->distance_m);
+        $this->getJson('/api/v1/rides?purpose=replaced_trip')->assertOk()
+            ->assertJsonCount(2, 'data')->assertJsonPath('meta.summary.green_points', 60);
     }
 
     public function test_bad_coordinates_and_inconsistent_or_impossible_measurements_are_rejected(): void

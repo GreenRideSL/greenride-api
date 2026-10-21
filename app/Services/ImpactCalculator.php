@@ -16,8 +16,8 @@ class ImpactCalculator
         $factor = $replacedTransport === null ? 0 : ($factors[$replacedTransport] ?? null);
 
         return [
-            // Whole points only: no flat ride bonus that rewards splitting trips.
-            'green_points' => (int) floor($distanceMeters * $pointsPerKm / 1000),
+            // Only confirmed replacement trips earn points; no flat ride bonus.
+            'green_points' => $replacedTransport === null ? 0 : (int) floor($distanceMeters * $pointsPerKm / 1000),
             'estimated_co2_g' => $factor === null ? null : (int) round($distanceMeters * $factor / 1000),
             'impact_status' => $factor === null ? 'unsupported_transport' : 'calculated',
         ];

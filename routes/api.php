@@ -73,11 +73,17 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
     Route::get('/rental-shops/{shop}', [RentalShopController::class, 'show']);
     Route::get('/rental-bikes', [RentalBikeController::class, 'index']);
     Route::get('/rental-bikes/{bike}', [RentalBikeController::class, 'show']);
-    Route::post('/rental-quotes', [RentalQuoteController::class, 'store']);
+    Route::post('/rental-quotes', [RentalQuoteController::class, 'store'])->middleware('throttle:60,1');
+    Route::middleware('role:provider,admin')->group(function (): void {
+        Route::get('/provider/reservations', [ReservationController::class, 'managed']);
+        Route::post('/provider/reservations/{reservation}/action', [ReservationController::class, 'action'])->middleware('throttle:60,1');
+    });
     Route::get('/reservations', [ReservationController::class, 'index']);
-    Route::post('/reservations', [ReservationController::class, 'store']);
+    Route::post('/reservations', [ReservationController::class, 'store'])->middleware('throttle:30,1');
     Route::get('/reservations/{reservation}', [ReservationController::class, 'show']);
     Route::post('/reservations/{reservation}/cancel', [ReservationController::class, 'cancel']);
+    Route::post('/reservations/{reservation}/reschedule-quote', [ReservationController::class, 'rescheduleQuote'])->middleware('throttle:60,1');
+    Route::post('/reservations/{reservation}/reschedule', [ReservationController::class, 'reschedule'])->middleware('throttle:30,1');
     Route::put('/favorites/bikes/{bike}', [FavoriteController::class, 'bikePut']);
     Route::delete('/favorites/bikes/{bike}', [FavoriteController::class, 'bikeDelete']);
     Route::put('/favorites/shops/{shop}', [FavoriteController::class, 'shopPut']);

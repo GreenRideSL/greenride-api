@@ -20,7 +20,12 @@ class ReservationPolicy
      */
     public function view(User $user, Reservation $reservation): bool
     {
-        return $reservation->user_id === $user->id || $user->isAdmin();
+        return $reservation->user_id === $user->id || $this->manage($user, $reservation);
+    }
+
+    public function manage(User $user, Reservation $reservation): bool
+    {
+        return $user->isAdmin() || ($user->isProvider() && $reservation->bike?->shop?->owner_id === $user->id);
     }
 
     /**
