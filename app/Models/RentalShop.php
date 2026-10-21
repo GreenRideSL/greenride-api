@@ -14,7 +14,7 @@ class RentalShop extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['hours' => 'array', 'facilities' => 'array', 'image_urls' => 'array', 'accepting_rentals' => 'boolean', 'is_active' => 'boolean', 'latitude' => 'float', 'longitude' => 'float', 'rating_average' => 'float'];
+    protected $casts = ['hours' => 'array', 'facilities' => 'array', 'image_urls' => 'array', 'accepting_rentals' => 'boolean', 'is_published' => 'boolean', 'is_active' => 'boolean', 'latitude' => 'float', 'longitude' => 'float', 'rating_average' => 'float'];
 
     public function owner(): BelongsTo
     {

@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Profile\UpdateProfileRequest;
 use App\Http\Resources\ProfileResource;
 use App\Services\ProgressService;
-use App\Services\UserPhotoService;
+use App\Services\PhotoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -40,7 +40,7 @@ class ProfileController extends Controller
         return response()->json(['success' => true, 'data' => ['profile' => new ProfileResource($user), 'summary' => $progress->summary($user)]], 200, ['Cache-Control' => 'no-store']);
     }
 
-    public function update(UpdateProfileRequest $request, UserPhotoService $photos): JsonResponse
+    public function update(UpdateProfileRequest $request, PhotoService $photos): JsonResponse
     {
         $user = $request->user();
         Gate::forUser($user)->authorize('update', $user);

@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Users\SaveUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
-use App\Services\UserPhotoService;
+use App\Services\PhotoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +41,7 @@ class UserController extends Controller
         return response()->json(['success' => true, 'data' => UserResource::collection($page), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total(), 'total_users' => User::count()]]);
     }
 
-    public function store(SaveUserRequest $request, UserPhotoService $photos): JsonResponse
+    public function store(SaveUserRequest $request, PhotoService $photos): JsonResponse
     {
         Gate::authorize('create', User::class);
         $user = new User($request->safe()->only(['name', 'email', 'password', 'role']));
@@ -50,7 +50,7 @@ class UserController extends Controller
         return response()->json(['success' => true, 'data' => new UserResource($user)], 201);
     }
 
-    public function update(SaveUserRequest $request, User $user, UserPhotoService $photos): JsonResponse
+    public function update(SaveUserRequest $request, User $user, PhotoService $photos): JsonResponse
     {
         Gate::authorize('update', $user);
         if ($user->email !== $request->validated('email')) {
@@ -62,7 +62,7 @@ class UserController extends Controller
         return response()->json(['success' => true, 'data' => new UserResource($user)]);
     }
 
-    private function save(SaveUserRequest $request, User $user, UserPhotoService $photos): void
+    private function save(SaveUserRequest $request, User $user, PhotoService $photos): void
     {
         $oldPhoto = $user->avatar_path;
         $newPhoto = $request->hasFile('avatar') ? $photos->store($request->file('avatar')) : null;
@@ -85,8 +85,8 @@ class UserController extends Controller
     public function destroy(User $user): JsonResponse
     {
         Gate::authorize('delete', $user);
-        abort_if($user->rentalShop()->exists(), 409, 'This account owns a rental shop and cannot be deleted.');
         DB::transaction(function () use ($user): void {
+            abort_if($user->rentalShop()->where('is_active', true)->exists(), 409, 'Delete this account\'s rental shop before deleting the account.');
             // Reservations reference quotes with RESTRICT, so remove them first.
             $user->reservations()->delete();
             $user->quotes()->delete();

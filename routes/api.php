@@ -63,6 +63,8 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::get('/my-shop', [RentalShopController::class, 'mine']);
         Route::post('/my-shop', [RentalShopController::class, 'store']);
         Route::patch('/rental-shops/{shop}', [RentalShopController::class, 'update']);
+        Route::post('/rental-shops/{shop}/publish', [RentalShopController::class, 'publish']);
+        Route::post('/rental-shops/{shop}/unpublish', [RentalShopController::class, 'unpublish']);
         Route::delete('/rental-shops/{shop}', [RentalShopController::class, 'destroy']);
         Route::post('/my-shop/bikes', [RentalBikeController::class, 'store']);
         Route::patch('/rental-bikes/{bike}', [RentalBikeController::class, 'update']);

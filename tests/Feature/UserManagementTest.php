@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Reservation;
+use App\Models\RentalBike;
+use App\Models\RentalQuote;
+use App\Models\RentalShop;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -103,7 +106,7 @@ class UserManagementTest extends TestCase
         $this->assertLessThanOrEqual(200 * 1024, strlen($bytes));
         $this->assertSame('image/jpeg', getimagesizefromstring($bytes)['mime']);
         $this->assertSame(768, getimagesizefromstring($bytes)[0]);
-        $this->assertStringContainsString('/storage/user-avatars/', $response->json('data.avatar_url'));
+        $this->assertSame(route('api.v1.user-avatars.show', ['avatar' => pathinfo($path, PATHINFO_FILENAME)]), $response->json('data.avatar_url'));
         // Exercise the multipart method override used by the Flutter client.
         $this->post('/api/v1/users/'.$user->id, ['_method' => 'PATCH', 'name' => $user->name, 'email' => $user->email, 'avatar' => UploadedFile::fake()->image('replacement.png', 300, 300)], ['Accept' => 'application/json'])->assertOk();
         Storage::disk('public')->assertMissing($path);
@@ -135,5 +138,47 @@ class UserManagementTest extends TestCase
         Sanctum::actingAs($admin);
         $this->deleteJson('/api/v1/users/'.$admin->id)->assertForbidden();
         $this->assertDatabaseHas('users', ['id' => $admin->id]);
+    }
+
+    public function test_admin_can_delete_a_former_shop_owner_without_deleting_riders_reservations(): void
+    {
+        $owner = User::factory()->provider()->create();
+        $shop = RentalShop::factory()->create(['owner_id' => $owner->id]);
+        $bike = RentalBike::factory()->create(['shop_id' => $shop->id]);
+        $rider = User::factory()->create();
+        $quote = RentalQuote::factory()->create(['bike_id' => $bike->id, 'user_id' => $rider->id]);
+        $reservation = Reservation::factory()->create(['bike_id' => $bike->id, 'quote_id' => $quote->id, 'user_id' => $rider->id]);
+        $owner->createToken('provider-session');
+
+        Sanctum::actingAs($owner);
+        $this->deleteJson('/api/v1/rental-shops/'.$shop->id)->assertOk();
+        Sanctum::actingAs(User::factory()->admin()->create());
+        $this->deleteJson('/api/v1/users/'.$owner->id)->assertOk();
+
+        $this->assertDatabaseMissing('users', ['id' => $owner->id]);
+        $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $owner->id]);
+        $this->assertNull($shop->fresh()->owner_id);
+        $this->assertFalse($shop->fresh()->is_active);
+        $this->assertFalse($bike->fresh()->is_active);
+        $this->assertDatabaseHas('rental_quotes', ['id' => $quote->id]);
+        $this->assertDatabaseHas('reservations', ['id' => $reservation->id, 'user_id' => $rider->id]);
+        Sanctum::actingAs($rider);
+        $this->getJson('/api/v1/reservations/'.$reservation->id)->assertOk();
+    }
+
+    public function test_active_and_unpublished_shops_still_block_account_deletion(): void
+    {
+        $owner = User::factory()->provider()->create();
+        $shop = RentalShop::factory()->create(['owner_id' => $owner->id]);
+        $token = $owner->createToken('provider-session');
+        Sanctum::actingAs(User::factory()->admin()->create());
+
+        foreach ([true, false] as $published) {
+            $shop->update(['is_published' => $published]);
+            $this->deleteJson('/api/v1/users/'.$owner->id)->assertStatus(409);
+            $this->assertDatabaseHas('users', ['id' => $owner->id]);
+            $this->assertSame($owner->id, $shop->fresh()->owner_id);
+            $this->assertDatabaseHas('personal_access_tokens', ['id' => $token->accessToken->id]);
+        }
     }
 }

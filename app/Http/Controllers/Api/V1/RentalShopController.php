@@ -39,9 +39,10 @@ class RentalShopController extends Controller
         abort_if($shop?->is_active, 409, 'You already have a shop.');
         $shop ??= new RentalShop(['owner_id' => $request->user()->id, 'seed_key' => 'shop_'.Str::uuid()]);
         $data = $request->validated();
-        $data['public_id'] = $data['public_id'] ?? $shop->public_id ?? 'H-'.Str::upper(Str::random(8));
+        $data['public_id'] = $shop->public_id ?? 'H-'.Str::upper(Str::random(8));
         $data['location_code'] = $data['location_code'] ?? 'other';
         $data['is_active'] = true;
+        $data['is_published'] = false;
         $catalog->save($shop, $data, $request->file('images', []));
         return response()->json(['success' => true, 'data' => ['shop' => new RentalShopResource($shop->fresh()->load('bikes'))]], 201);
     }
@@ -60,14 +61,33 @@ class RentalShopController extends Controller
         Gate::authorize('delete', $shop);
         \Illuminate\Support\Facades\DB::transaction(function () use ($shop): void {
             $shop->bikes()->update(['is_active' => false]);
-            $shop->update(['is_active' => false]);
+            $shop->update(['is_active' => false, 'is_published' => false]);
         });
         return response()->json(['success' => true]);
     }
 
+    public function publish(RentalShop $shop): JsonResponse
+    {
+        return $this->setPublication($shop, true);
+    }
+
+    public function unpublish(RentalShop $shop): JsonResponse
+    {
+        return $this->setPublication($shop, false);
+    }
+
+    private function setPublication(RentalShop $shop, bool $published): JsonResponse
+    {
+        Gate::authorize('update', $shop);
+        abort_unless($shop->is_active, 404);
+        $shop->update(['is_published' => $published]);
+
+        return response()->json(['success' => true, 'data' => ['shop' => new RentalShopResource($shop->fresh()->load('bikes'))]]);
+    }
+
     public function index(Request $request): JsonResponse
     {
-        $q = RentalShop::where('is_active', true)->with('bikes')->when($request->q, fn ($q, $v) => $q->where(fn ($x) => $x->where('name', 'like', "%$v%")->orWhere('address', 'like', "%$v%")))->when($request->location, fn ($q, $v) => $q->where('location_code', $v));
+        $q = RentalShop::where('is_active', true)->where('is_published', true)->with('bikes')->when($request->q, fn ($q, $v) => $q->where(fn ($x) => $x->where('name', 'like', "%$v%")->orWhere('address', 'like', "%$v%")))->when($request->location, fn ($q, $v) => $q->where('location_code', $v));
         $p = $q->paginate(min(50, max(1, (int) $request->input('per_page', 20))));
 
         return response()->json(['success' => true, 'data' => RentalShopResource::collection($p->items()), 'links' => ['first' => $p->url(1), 'last' => $p->url($p->lastPage()), 'prev' => $p->previousPageUrl(), 'next' => $p->nextPageUrl()], 'meta' => ['current_page' => $p->currentPage(), 'per_page' => $p->perPage(), 'total' => $p->total(), 'last_page' => $p->lastPage()]]);
@@ -75,7 +95,7 @@ class RentalShopController extends Controller
 
     public function show(RentalShop $shop): JsonResponse
     {
-        abort_unless($shop->is_active, 404);
+        abort_unless($shop->is_active && ($shop->is_published || request()->user()?->can('update', $shop)), 404);
         $shop->load('bikes');
 
         return response()->json(['success' => true, 'data' => ['shop' => new RentalShopResource($shop)]]);
