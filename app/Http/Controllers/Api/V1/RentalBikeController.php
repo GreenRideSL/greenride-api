@@ -23,7 +23,7 @@ class RentalBikeController extends Controller
         $bike = new RentalBike(['shop_id' => $shop->id, 'seed_key' => 'bike_'.Str::uuid()]);
         $data = $request->validated();
         $data['public_id'] = 'B-'.Str::upper(Str::random(8));
-        $data['currency'] = $data['currency'] ?? config('greenride.rental.currency', 'LKR');
+        $data['currency'] = $data['currency'] ?? config('greenride.rental.currency') ?? 'LKR';
         $catalog->save($bike, $data, $request->file('images', []));
         return response()->json(['success' => true, 'data' => ['bike' => new RentalBikeResource($bike->fresh()->load('shop'))]], 201);
     }

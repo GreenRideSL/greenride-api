@@ -116,4 +116,19 @@ class CatalogPhotoTest extends TestCase
             ? ['name' => 'Photo shop', 'address' => 'Colombo', 'hours' => ['monday' => [['open' => '08:00', 'close' => '18:00']]], 'accepting_rentals' => true]
             : ['name' => 'Photo bike', 'type' => 'Road', 'stock_quantity' => 1, 'hourly_rate_minor' => 1000, 'is_available' => true];
     }
+
+    public function test_catalog_uses_lkr_without_changing_price_amounts_and_rejects_other_currencies(): void
+    {
+        $owner = User::factory()->provider()->create();
+        Sanctum::actingAs($owner);
+        $this->postJson('/api/v1/my-shop', $this->fields('shop') + ['currency' => 'USD'])
+            ->assertUnprocessable()->assertJsonValidationErrors('currency');
+        $this->postJson('/api/v1/my-shop', $this->fields('shop'))
+            ->assertCreated()->assertJsonPath('data.shop.currency', 'LKR');
+        Sanctum::actingAs($owner->fresh());
+        $this->postJson('/api/v1/my-shop/bikes', $this->fields('bike') + ['currency' => 'USD'])
+            ->assertUnprocessable()->assertJsonValidationErrors('currency');
+        $this->postJson('/api/v1/my-shop/bikes', array_replace($this->fields('bike'), ['hourly_rate_minor' => 12345]))
+            ->assertCreated()->assertJsonPath('data.bike.currency', 'LKR')->assertJsonPath('data.bike.hourly_rate_minor', 12345);
+    }
 }
