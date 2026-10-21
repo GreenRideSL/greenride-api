@@ -57,6 +57,20 @@ class ReservationFlowTest extends TestCase
         return Reservation::findOrFail($id);
     }
 
+    public function test_rider_phone_is_required_and_validated_before_booking(): void
+    {
+        $body = $this->body($this->quote());
+        foreach ([null, '', ' ', 'abc', '0771234567', '+0123456789', '+9477123456789012', ['+94771234567']] as $phone) {
+            $body['rider']['phone'] = $phone;
+            $this->postJson('/api/v1/reservations', $body)->assertUnprocessable()->assertJsonValidationErrors('rider.phone');
+        }
+        unset($body['rider']['phone']);
+        $this->postJson('/api/v1/reservations', $body)->assertUnprocessable()->assertJsonValidationErrors('rider.phone');
+        $this->assertSame(0, Reservation::count());
+        $body['rider']['phone'] = '+94771234567';
+        $this->postJson('/api/v1/reservations', $body)->assertCreated()->assertJsonPath('data.reservation.rider.phone', '+94771234567');
+    }
+
     public function test_prices_snapshots_and_retries_are_server_owned(): void
     {
         $body = $this->body($this->quote());

@@ -48,6 +48,7 @@ class LocalDemoSeeder extends Seeder
             $ride = $user->rides()->create(array_merge(['client_ride_id' => (string) Str::uuid(), 'request_hash' => hash('sha256', Str::uuid()->toString()), 'purpose' => $transport !== null ? 'replaced_trip' : ['commute', 'fitness', 'leisure', 'nature_tour'][$i % 4], 'replaced_transport' => $transport, 'started_at' => $started, 'ended_at' => $ended, 'duration_seconds' => abs($ended->diffInSeconds($started)), 'distance_m' => $distance, 'moving_seconds' => (abs($ended->diffInSeconds($started))) - 180, 'paused_seconds' => 180, 'average_speed_kmh' => (12 + ($i % 8)), 'elevation_gain_m' => 20 + $i * 7, 'quality_status' => 'accepted'], $calculator->calculate($distance, $transport)));
             $ride->route()->create(['segments' => [[[79.8612 + $i / 10000, 6.9271 + $i / 10000], [79.8620 + $i / 10000, 6.9280 + $i / 10000], [79.8630 + $i / 10000, 6.9290 + $i / 10000]]]]);
         }
+        app(\App\Services\GreenPointsService::class)->rebuild($user);
     }
 
     private function seedGoals(User $user): void

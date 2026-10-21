@@ -13,6 +13,14 @@ class StoreReservationRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['client_request_id' => ['required', 'uuid'], 'quote_id' => ['required', 'integer', 'exists:rental_quotes,id'], 'rider' => ['required', 'array'], 'rider.name' => ['required', 'string', 'max:255'], 'rider.email' => ['required', 'email', 'max:255'], 'rider.phone' => ['required', 'regex:/^\+[1-9][0-9]{7,14}$/']];
+        return ['client_request_id' => ['required', 'uuid'], 'quote_id' => ['required', 'integer', 'exists:rental_quotes,id'], 'rider' => ['required', 'array'], 'rider.name' => ['required', 'string', 'max:255'], 'rider.email' => ['required', 'email', 'max:255'], 'rider.phone' => ['bail', 'required', 'string', 'max:16', 'regex:/^\+[1-9][0-9]{7,14}$/']];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'rider.phone.required' => 'Phone number is required.',
+            'rider.phone.regex' => 'Enter a valid phone number with country code (e.g. +94771234567).',
+        ];
     }
 }

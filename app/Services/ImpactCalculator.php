@@ -11,15 +11,20 @@ class ImpactCalculator
             return ['estimated_co2_g' => 0, 'green_points' => 0, 'impact_status' => 'insufficient_gps'];
         }
 
-        $pointsPerKm = max(0, (float) config('greenride.ride.points_per_km', 5));
         $factors = config('greenride.ride.co2_g_per_km', []);
         $factor = $replacedTransport === null ? 0 : ($factors[$replacedTransport] ?? null);
+        $co2 = $factor === null ? null : (int) round($distanceMeters * $factor / 1000);
 
         return [
-            // Only confirmed replacement trips earn points; no flat ride bonus.
-            'green_points' => $replacedTransport === null ? 0 : (int) floor($distanceMeters * $pointsPerKm / 1000),
-            'estimated_co2_g' => $factor === null ? null : (int) round($distanceMeters * $factor / 1000),
+            // The daily reward service adds the single qualifying-day bonus.
+            'green_points' => $this->carbonPoints($co2),
+            'estimated_co2_g' => $co2,
             'impact_status' => $factor === null ? 'unsupported_transport' : 'calculated',
         ];
+    }
+
+    public function carbonPoints(?int $grams): int
+    {
+        return (int) floor(max(0, $grams ?? 0) * max(0, (float) config('greenride.ride.points_per_kg_co2', 10)) / 1000);
     }
 }

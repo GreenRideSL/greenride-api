@@ -28,7 +28,10 @@ class RideController extends Controller
     public function policy(): JsonResponse
     {
         return response()->json(['success' => true, 'data' => [
-            'points_per_km' => (float) config('greenride.ride.points_per_km'),
+            'points_per_kg_co2' => (float) config('greenride.ride.points_per_kg_co2', 10),
+            'daily_bonus_points' => (int) config('greenride.ride.daily_bonus_points', 5),
+            'daily_bonus_min_distance_m' => (int) config('greenride.ride.daily_bonus_min_distance_m', 1000),
+            'green_points_policy_version' => config('greenride.ride.green_points_policy_version', 'carbon-daily-v1'),
             'co2_g_per_km' => config('greenride.ride.co2_g_per_km'),
             'co2_source_url' => config('greenride.ride.co2_source_url'),
         ]]);

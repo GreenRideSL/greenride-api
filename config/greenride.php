@@ -1,7 +1,11 @@
 <?php
 
 return ['timezone' => 'Asia/Colombo', 'pagination' => ['default' => 20, 'max' => 50], 'ride' => [
-    'points_per_km' => 5,
+    'points_per_kg_co2' => 10,
+    'daily_bonus_points' => 5,
+    'daily_bonus_min_distance_m' => 1000,
+    'green_index_scale' => 20,
+    'green_points_policy_version' => 'carbon-daily-v1',
     // Approximate US passenger-vehicle tailpipe baseline: 400 g/mile ~= 249 g/km.
     // An estimate, not a Sri Lanka-specific factor or a carbon-credit claim.
     // https://www.epa.gov/greenvehicles/greenhouse-gas-emissions-typical-passenger-vehicle

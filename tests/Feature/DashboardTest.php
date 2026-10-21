@@ -43,7 +43,9 @@ class DashboardTest extends TestCase
         $this->getJson('/api/v1/dashboard')->assertOk()->assertJsonPath('data.weekly_goal.id', $data['weekly_goal']['id']);
         $this->assertSame(2, User::firstOrFail()->goals()->count());
         $this->assertSame(array_fill(0, 7, 0), array_column($data['activity']['days'], 'value'));
-        $this->assertSame('unconfigured', $data['green_index']['status']);
+        $this->assertSame('calculated', $data['green_index']['status']);
+        $this->assertSame(0, $data['green_index']['value']);
+        $this->assertSame(0, $data['green_index']['weekly_green_points']);
         $this->assertSame([], $data['achievement_preview']);
     }
 

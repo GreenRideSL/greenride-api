@@ -6,12 +6,13 @@ use App\Models\Ride;
 use App\Models\RideRoute;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class RideService
 {
-    public function __construct(private ImpactCalculator $impact) {}
+    public function __construct(private ImpactCalculator $impact, private GreenPointsService $rewards) {}
 
     public function store(User $user, array $data): Ride
     {
@@ -23,6 +24,15 @@ class RideService
 
         try {
             return DB::transaction(function () use ($user, $data, $hash) {
+                // Serialize reward allocation for this rider, including uploads
+                // from multiple devices and retries racing each other.
+                User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+                if ($old = $user->rides()->where('client_ride_id', $data['client_ride_id'])->first()) {
+                    return $this->existingRide($old, $hash);
+                }
+                if (Carbon::parse($data['ended_at'])->gt(now()->addMinutes(5))) {
+                    throw ValidationException::withMessages(['ended_at' => 'A ride cannot finish in the future.']);
+                }
                 $duration = max(0, strtotime($data['ended_at']) - strtotime($data['started_at']));
                 $paused = $data['paused_seconds'] ?? 0;
                 $active = $data['moving_seconds'] ?? max(0, $duration - $paused);
@@ -45,6 +55,13 @@ class RideService
                 $eligible = $routeDistance > 0 && $distance > 0 && $active > 0;
                 $transport = $data['purpose'] === 'replaced_trip' ? ($data['replaced_transport'] ?? null) : null;
                 $impact = $this->impact->calculate($distance, $transport, $eligible);
+                if (($impact['estimated_co2_g'] ?? 0) > 0 && $user->rides()
+                    ->where('quality_status', 'accepted')->where('purpose', 'replaced_trip')
+                    ->where('estimated_co2_g', '>', 0)
+                    ->where('started_at', '<', Carbon::parse($data['ended_at'])->utc())
+                    ->where('ended_at', '>', Carbon::parse($data['started_at'])->utc())->exists()) {
+                    throw ValidationException::withMessages(['started_at' => 'A rewarded ride already covers these times.']);
+                }
                 $ride = $user->rides()->create(array_merge($data, [
                     'request_hash' => $hash,
                     'duration_seconds' => $duration,
@@ -58,9 +75,10 @@ class RideService
                 if ($segments !== []) {
                     RideRoute::create(['ride_id' => $ride->id, 'segments' => $segments]);
                 }
+                $this->rewards->syncDay($user, $ride->started_at);
 
-                return $ride;
-            });
+                return $ride->refresh();
+            }, 3);
         } catch (UniqueConstraintViolationException $exception) {
             // A simultaneous retry may win the unique user/client_ride_id insert.
             $existing = $user->rides()->where('client_ride_id', $data['client_ride_id'])->first();
