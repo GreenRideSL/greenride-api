@@ -15,7 +15,7 @@ class SaveBikeRequest extends SaveCatalogRequest
             'description' => ['nullable', 'string', 'max:5000'],
             'stock_quantity' => ['required', 'integer', 'between:0,10000'],
             'hourly_rate_minor' => ['required', 'integer', 'between:0,100000000'],
-            'currency' => ['sometimes', 'string', 'size:3', 'regex:/^[A-Z]{3}$/'],
+            'currency' => ['sometimes', 'string', 'in:LKR'],
             'is_available' => ['required', 'boolean'],
             'features' => ['sometimes', 'array', 'max:30'],
             'features.*' => ['string', 'max:100'],

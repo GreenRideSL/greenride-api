@@ -19,10 +19,10 @@ class GoalProgressService
             ['key' => 'weekly_co2', 'type' => 'co2', 'unit' => 'grams', 'target' => 2000],
         ] as $definition) {
             // The database constraint also protects concurrent page loads/uploads.
-            $user->goals()->firstOrCreate([
+            $user->goals()->whereDate('period_start', $start->toDateString())->firstOrCreate([
                 'system_key' => $definition['key'],
-                'period_start' => $start->toDateString(),
             ], [
+                'period_start' => $start->toDateString(),
                 'type' => $definition['type'],
                 'unit' => $definition['unit'],
                 'target' => $definition['target'],

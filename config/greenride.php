@@ -9,4 +9,4 @@ return ['timezone' => 'Asia/Colombo', 'pagination' => ['default' => 20, 'max' =>
     'co2_source_url' => 'https://www.epa.gov/greenvehicles/greenhouse-gas-emissions-typical-passenger-vehicle',
     // Basic measurement sanity limit, not a cycling/walking classifier.
     'max_average_speed_kmh' => 108,
-], 'rental' => ['quote_ttl_minutes' => 10, 'max_hours' => 8, 'service_fee_minor' => null, 'currency' => null]];
+], 'rental' => ['quote_ttl_minutes' => 10, 'max_hours' => 8, 'service_fee_minor' => null, 'currency' => 'LKR']];

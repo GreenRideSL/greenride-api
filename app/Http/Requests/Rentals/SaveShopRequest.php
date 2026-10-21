@@ -19,7 +19,7 @@ class SaveShopRequest extends SaveCatalogRequest
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'timezone' => ['sometimes', 'timezone'],
-            'currency' => ['sometimes', 'string', 'size:3', 'regex:/^[A-Z]{3}$/'],
+            'currency' => ['sometimes', 'string', 'in:LKR'],
             'hours' => ['required', 'array'],
             'hours.*' => ['array'],
             'hours.*.*.open' => ['required', 'date_format:H:i'],
