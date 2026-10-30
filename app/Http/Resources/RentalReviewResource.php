@@ -11,6 +11,7 @@ class RentalReviewResource extends JsonResource
     {
         return ['id' => $this->id, 'rating' => $this->rating, 'comment' => $this->comment,
             'reviewer_name' => $this->user?->name ?? 'Former rider',
+            'reviewer_avatar_url' => $this->user?->avatarUrl(),
             'is_mine' => $this->user_id === $request->user()?->id,
             'verified_rental' => true, 'created_at' => $this->created_at->utc()->toIso8601String(),
             'updated_at' => $this->updated_at->utc()->toIso8601String()];

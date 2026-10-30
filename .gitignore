@@ -41,3 +41,5 @@ docs/flutter-api-integration.md
 docs/*codex*.md
 docs/*claude*.md
 docs/*ai*.md
+
+/database/sql/

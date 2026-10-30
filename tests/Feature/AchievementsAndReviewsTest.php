@@ -116,7 +116,7 @@ class AchievementsAndReviewsTest extends TestCase
     {
         $bike = RentalBike::factory()->create();
         $bike->shop->update(['is_published' => true]);
-        $first = User::factory()->create();
+        $first = User::factory()->create(['avatar_path' => 'user-avatars/11111111-1111-4111-8111-111111111111.jpg']);
         $second = User::factory()->create();
         $this->booking($first, $bike);
         $this->booking($second, $bike);
@@ -130,19 +130,25 @@ class AchievementsAndReviewsTest extends TestCase
         Sanctum::actingAs($second);
         $this->putJson($path, ['rating' => 2])->assertOk();
         $this->getJson($path)->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('summary.rating_count', 2)
-            ->assertJsonPath('summary.rating_average', 3);
+            ->assertJsonPath('summary.rating_average', 3)
+            ->assertJsonPath('data.0.reviewer_avatar_url', null)
+            ->assertJsonPath('data.1.reviewer_avatar_url', $first->avatarUrl());
         $this->getJson('/api/v1/rental-bikes/'.$bike->id)->assertOk()->assertJsonPath('data.bike.rating_count', 2);
-        $this->getJson($shopPath)->assertOk()->assertJsonPath('summary.rating_count', 1)->assertJsonPath('summary.rating_average', 5);
+        $this->getJson($shopPath)->assertOk()->assertJsonPath('summary.rating_count', 1)->assertJsonPath('summary.rating_average', 5)
+            ->assertJsonPath('data.0.reviewer_avatar_url', $first->avatarUrl());
         $this->deleteJson($path)->assertOk();
         $this->getJson($path)->assertOk()->assertJsonPath('summary.rating_count', 1)->assertJsonPath('summary.rating_average', 4);
         $this->deleteJson($path)->assertNotFound();
         Sanctum::actingAs($first);
+        $this->getJson($shopPath)->assertOk()->assertJsonPath('my_review.reviewer_avatar_url', $first->avatarUrl());
         $this->deleteJson($path)->assertOk();
         $this->getJson($path)->assertOk()->assertJsonPath('summary.rating_count', 0)->assertJsonPath('summary.rating_average', null);
         // Deleting an account anonymizes its reviews without corrupting aggregates.
         $first->reservations()->delete();
         $first->delete();
         $this->assertNull(RentalReview::whereNotNull('shop_id')->firstOrFail()->user_id);
+        Sanctum::actingAs($second);
+        $this->getJson($shopPath)->assertOk()->assertJsonPath('data.0.reviewer_avatar_url', null);
     }
 
     private function booking(User $user, RentalBike $bike, string $status = 'completed'): Reservation

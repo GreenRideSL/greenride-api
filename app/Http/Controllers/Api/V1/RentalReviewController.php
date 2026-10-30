@@ -38,8 +38,8 @@ class RentalReviewController extends Controller
         if ($request->isMethod('GET')) {
             abort_unless(($target->is_active && $shop->is_active && $shop->is_published)
                 || $request->user()->can('update', $target) || $completed, 404);
-            $page = (clone $query)->with('user:id,name')->latest('id')->paginate(10);
-            $own = (clone $query)->with('user:id,name')->where('user_id', $request->user()->id)->first();
+            $page = (clone $query)->with('user:id,name,avatar_path')->latest('id')->paginate(10);
+            $own = (clone $query)->with('user:id,name,avatar_path')->where('user_id', $request->user()->id)->first();
 
             return response()->json(['success' => true, 'data' => RentalReviewResource::collection($page->items()),
                 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
